@@ -416,14 +416,49 @@
       '<span style="flex:1"></span><label class="field" style="flex-direction:row;align-items:center;gap:8px"><span>Add</span><select id="addMetric">';
     Object.keys(M).forEach(function (k) { h += '<option value="' + k + '">' + esc(M[k].label) + '</option>'; });
     h += '</select></label><button class="btn small" data-act="add"' + (l.length >= 5 ? ' disabled' : '') + '>Add priority</button><button class="btn small" data-act="reset">Reset region</button></div></div>';
-    h += '<div style="display:flex;flex-direction:column;gap:14px"><div class="panel"><h3>What the weights mean for a TA’s week</h3><p class="sub" style="margin-bottom:10px">A weight sets the share of a TA’s hours a priority gets. The engine compares that budget with the work the target needs.</p><div id="wcPanel">' + panelHTML() + '</div></div>' +
-      '<div class="panel"><h3>What each level is asked to do</h3><div style="margin-top:10px;display:flex;flex-direction:column;gap:12px">';
-    l.forEach(function (p) {
-      h += '<div><b>' + esc(p.title) + '</b><ul class="brief" style="margin-top:4px"><li><b>AC</b><span>' + esc(p.aud.AC || 'Monitor progress.') + '</span></li><li><b>ZS</b><span>' + esc(p.aud.ZS || 'Support your TAs.') + '</span></li>' + (isDA(p) ? '<li><b>DA</b><span>' + esc(p.aud.DA || 'Check your dukas.') + '</span></li>' : '<li><b>TA</b><span>' + esc(p.aud.TA || 'Deliver your share.') + '</span></li>') + '</ul></div>';
-    });
-    var al = reg.also;
-    h += '</div>' + ((al.AC && al.AC.length) || (al.ZS && al.ZS.length) ? '<p class="sub" style="margin-top:12px"><b>Also this week.</b> AC: ' + esc((al.AC || []).join(' ')) + ' ZS: ' + esc((al.ZS || []).join(' ')) + '</p>' : '') + '</div></div></div></fieldset>';
+    h += '<div style="display:flex;flex-direction:column;gap:14px">' + (S.role === 'rm' || S.role === 'ta' ? forYouHTML(reg, l) : '<div class="panel"><h3>Will it fit in a TA’s week?</h3>' + fitHTML() + '</div>') + '</div></div></fieldset>';
     return h;
+  }
+
+  /* the right-hand column of Priorities, written for whoever is viewing: the RM sees whether the week fits a TA's
+     hours and what each level is asked; everyone else sees their own part, their own numbers and their own time. */
+  function fitHTML() { return '<p class="sub" style="margin-bottom:10px">Each weight is the share of a TA’s working hours that a priority gets. <b>Covered</b> means those hours are enough to reach the target.</p><div id="wcPanel">' + panelHTML() + '</div>'; }
+  function forYouHTML(reg, l) {
+    var role = S.role, K = role.toUpperCase(), live = S.wk === 1;
+    var fit = fitHTML();
+    if (role === 'rm') {
+      var h = '<div class="panel"><h3>Will it fit in your TAs’ week?</h3>' + fit + '</div><div class="panel"><h3>What you are asking each level to do</h3><div style="margin-top:10px;display:flex;flex-direction:column;gap:12px">';
+      l.forEach(function (p) {
+        h += '<div><b>' + esc(p.title) + '</b><ul class="brief" style="margin-top:4px"><li><b>AC</b><span>' + esc(p.aud.AC || 'Monitor progress.') + '</span></li><li><b>ZS</b><span>' + esc(p.aud.ZS || 'Support your TAs.') + '</span></li>' + (isDA(p) ? '<li><b>DA</b><span>' + esc(p.aud.DA || 'Check your dukas.') + '</span></li>' : '<li><b>TA</b><span>' + esc(p.aud.TA || 'Deliver your share.') + '</span></li>') + '</ul></div>';
+      });
+      var al = reg.also;
+      return h + '</div>' + ((al.AC && al.AC.length) || (al.ZS && al.ZS.length) ? '<p class="sub" style="margin-top:12px"><b>Also this week.</b> AC: ' + esc((al.AC || []).join(' ')) + ' ZS: ' + esc((al.ZS || []).join(' ')) + '</p>' : '') + '</div>';
+    }
+    if (role === 'ta' || role === 'da') {
+      var me = role === 'ta' ? sTa() : sDa(), r = role === 'ta' ? comp(S.region).byTA[me.id] : comp(S.region).byDA[me.id], set = role === 'ta' ? l : dprios();
+      var t = '<div class="panel"><h3>What this means for your week</h3><p class="sub" style="margin-bottom:10px">' + esc(unitName(me)) + (role === 'ta' ? ', ' + esc(me.name) : '') + '. What you do, how much is still yours to do, and the time your plan gives it.</p><div class="wc">';
+      set.forEach(function (p) {
+        if (role === 'ta' && isDA(p)) return;
+        var it = (r.plan.items || []).filter(function (x) { return x.pid === p.id; })[0], v = live ? prioScore(me, p) : null, left = owedOf(me, p);
+        t += '<div class="wcrow"><div class="wchead"><b>' + esc(p.title) + '</b><span class="num">' + p.weight + '%</span></div>' +
+          '<p class="sub"><b>You:</b> ' + esc(p.aud[K] || 'Deliver your share.') + '</p>' +
+          '<div class="wcnums"><span>' + (left > 0.5 ? 'Still to do <b class="num">' + esc(amt(p.metric, left)) + '</b> by ' + DAYS[p.deadline] : '<b>Nothing left to do</b>') + '</span><span>Your plan gives it <b class="num">' + fmtH(it ? it.alloc : 0) + ' h</b></span></div>' +
+          (v != null ? '<div>' + stateLine(v) + ' <span class="sub">score ' + Math.round(v) + '</span></div>' : '') + '</div>';
+      });
+      var used = sum(r.plan.items || [], function (x) { return x.alloc || 0; });
+      return t + '</div><p class="sub" style="margin-top:8px">Your recommended plan uses <b>' + fmtH(used) + ' h</b> on these priorities. The day-by-day plan is on My week.</p><div class="bact" style="margin-top:10px"><button class="btn small solid" data-tab="home">Open My week</button></div></div>';
+    }
+    var unit = role === 'ac' ? sArea() : sZone(), below = role === 'ac' ? unit.zones : unit.tas, word = role === 'ac' ? 'zone' : 'territory';
+    var m = '<div class="panel"><h3>What this means for you</h3><p class="sub" style="margin-bottom:10px">Your part in ' + esc(unit.name) + ' on each priority, where the ' + (role === 'ac' ? 'area' : 'zone') + ' stands and which ' + word + ' needs you most.</p><div class="wc">';
+    l.concat(dprios()).forEach(function (p) {
+      var v = live ? prioScore(unit, p) : null, owed = live ? owedOf(unit, p) : 0, rows = isDA(p) && role === 'zs' ? unit.das : below, low = null, lv = 1e9;
+      if (live) rows.forEach(function (c) { var x = prioScore(c, p); if (x != null && x < lv) { lv = x; low = c; } });
+      m += '<div class="wcrow"><div class="wchead"><b>' + esc(p.title) + '</b><span class="num">' + (isDA(p) ? 'Duka · ' : '') + p.weight + '%</span></div>' +
+        '<p class="sub"><b>You:</b> ' + esc(p.aud[K] || 'Monitor progress.') + '</p>' +
+        (v != null ? '<div>' + stateLine(v) + ' <span class="sub">score ' + Math.round(v) + (owed > 0.5 ? ', ' + esc(amt(p.metric, owed)) + ' still owed by ' + DAYS[p.deadline] : '') + '</span></div>' : '') +
+        (low && lv < 95 ? '<p class="sub">Most behind: <b>' + esc(unitName(low)) + '</b> (' + esc(personOf(low)) + ') at ' + Math.round(lv) + '.</p>' : '') + '</div>';
+    });
+    return m + '</div><p class="sub" style="margin-top:8px">Whether the week fits a TA’s hours is under “Each priority in full”.</p></div>';
   }
 
   function refreshLive() {
@@ -1364,7 +1399,7 @@
     var sofar = (a.gain > a.need ? 'Done so far: ' + amt(p.metric, a.gain) + ', more than the ' + amt(p.metric, a.need) + ' needed in total.' : 'Done so far: ' + amt(p.metric, a.gain) + ' of ' + amt(p.metric, a.need) + '.') +
       (left <= 0.5 ? ' Nothing more is needed.' : rows.length === 1 ? ' Still to do' + by + ': ' + amt(p.metric, left) + '.' : ' Still owed' + by + ' by those behind: ' + amt(p.metric, left) + '.');
     return '<li class="pl">' + pIcon(p) + '<div class="pl-b"><span class="pl-p">' + esc(WP.PILLARS[WP.pillarOfP(p)].label) + '</span><div class="pl-t"><b>' + esc(p.title) + '</b><span class="pl-w">' + p.weight + '%</span></div>' +
-      '<p class="pl-s">' + sofar + who + '</p>' +
+      '<p class="pl-s">' + sofar + who + '</p>' + (S.role !== 'rm' && p.aud[S.role.toUpperCase()] ? '<p class="pl-s pl-you"><b>Your part:</b> ' + esc(p.aud[S.role.toUpperCase()]) + '</p>' : '') +
       '<div class="pl-bar"><i class="' + fcls(st) + '" style="width:' + Math.min(100, v) + '%"></i></div>' +
       '<details><summary>How is this worked out?</summary><p>' + esc(p.text) + '</p><p>Target: ' + esc(targetText(p)) + '. Weight ' + p.weight + '% of the ' + (isDA(p) ? 'duka' : 'TA') + ' set.</p>' +
       '<p>By ' + DAYS_LONG[S.day] + ' about ' + amt(p.metric, a.expected) + ' should be done to keep pace for the deadline. ' + (rows.length > 1 ? 'The number (' + Math.round(v) + ') is the average of each person’s score, where each person counts at most 100: someone far ahead cannot cover for someone behind. That is why the totals can look met while the score is below 100.' : 'The number (' + Math.round(v) + ') is how much of that is done, out of 100.') + '</p><p><b>Behind</b> means below today’s pace line for the deadline, not below the final target.</p></details>' + (WP.pillarOfP(p) === 'enrolment' ? farmLink('Plan with farmers in the Farm Planner') : '') + '</div><div class="pl-r"><span class="pl-n num">' + Math.round(v) + '</span>' + stateLine(v) + '</div></li>';
@@ -1376,19 +1411,45 @@
     if (u.role === 'DA' || !(u.areas || u.zones || u.tas) || !dprios().length) return ta;
     return ta + '<section class="sec">' + secHead('shop', 'Duka priorities', 'Done by the Duka Assistants: cash sales and stock at the dukas. A separate set with its own weights.', dprios().length) + '<ul class="plist2 sheet">' + dprios().map(function (p) { return prioLine(u, p); }).join('') + '</ul></section>';
   }
-  function childRow(c) {
-    var v = scoreOf(c), w = weakest(c), dv = c.areas || c.zones || c.tas ? dukaScoreOf(c) : null;
-    var two = dv != null ? '<span class="cr-two"><span><small>TAs</small> <b class="num">' + Math.round(v) + '</b></span><span><small>Duka</small> <b class="num">' + Math.round(dv) + '</b></span></span>' + stateLine(Math.min(v, dv)) : '<span class="cr-s num">' + Math.round(v) + '</span>' + stateLine(v);
-    return '<li><button class="crow" data-act="goto" data-id="' + c.id + '"><span class="cr-n"><b>' + esc(unitName(c)) + '</b><small>' + esc(personOf(c)) + (w && w.v < 82 ? ' · most behind on ' + esc(w.p.title) : '') + '</small></span>' + two + '<span class="cr-go" aria-hidden="true">›</span></button></li>';
+  /* where each unit below stands on each priority, with the next step for its weakest one. Rows are lowest first;
+     the next step is the action of the person who leads that unit (AC for an area, ZS for a zone, TA, DA). */
+  function owedOf(u, p) {
+    var c = comp(S.region);
+    if (isDA(p)) { var d = u.role === 'DA' ? [u] : dasUnder(u); return sum(d, function (x) { var k = c.byDA[x.id].calcs[p.id]; return k ? Math.max(0, k.need - k.gain) : 0; }); }
+    var rows = idsUnder(u).map(function (id) { return c.byTA[id]; }), a = WP.aggregate(rows, p);
+    return rows.length === 1 ? Math.max(0, a.need - a.gain) : a.ask;
   }
-  function childList(u) {
+  function leadKey(u) { return u.zones ? 'AC' : u.tas ? 'ZS' : u.role === 'DA' ? 'DA' : 'TA'; }
+  function nextStep(c, set) {
+    var w = weakest(c, set);
+    if (!w || w.v >= 95) return '<span class="muted">On track on every priority. Keep the pace.</span>';
+    var owed = owedOf(c, w.p), k = leadKey(c), who = k === 'TA' || k === 'DA' ? c.name : k === 'ZS' ? 'ZS ' + c.zs : 'AC ' + c.ac;
+    return '<b>' + esc(w.p.title) + '</b>' + (owed > 0.5 ? ': ' + esc(amt(w.p.metric, owed)) + ' still owed by ' + DAYS_LONG[w.p.deadline] + '.' : '.') + ' <span class="muted">' + esc(who) + ':</span> ' + esc(w.p.aud[k] || 'Agree what moves today.');
+  }
+  function scoreCell(v) {
+    if (v == null) return '<td class="r"><span class="muted">–</span></td>';
+    return '<td class="r"><span class="bd-s ' + ST[statusFromScore(v)][1] + ' num">' + Math.round(v) + '</span></td>';
+  }
+  function boardTable(rows, set, overall) {
+    var h = '<div class="panel bd"><div class="scroll"><table class="board"><thead><tr><th scope="col">Unit</th><th scope="col" class="r">Score</th>' +
+      set.map(function (p) { return '<th scope="col" class="r" title="' + esc(p.title) + '">' + esc(p.title) + '<small>' + p.weight + '%</small></th>'; }).join('') + '<th scope="col">Next step</th></tr></thead><tbody>';
+    rows.slice().sort(function (a, b) { return overall(a) - overall(b); }).forEach(function (c) {
+      h += '<tr><th scope="row"><button class="bd-go" data-act="goto" data-id="' + c.id + '"><b>' + esc(unitName(c)) + '</b><small>' + esc(personOf(c)) + '</small></button><span class="bd-mn">' + nextStep(c, set) + '</span></th>' + scoreCell(overall(c)) +
+        set.map(function (p) { return scoreCell(prioScore(c, p)); }).join('') + '<td class="bd-n">' + nextStep(c, set) + '</td></tr>';
+    });
+    return h + '</tbody></table></div></div>';
+  }
+  function boardHTML(u) {
     var kids = childrenOf(u); if (!kids.length) return '';
     var terr = kids.filter(function (c) { return c.role !== 'DA'; }), das = kids.filter(function (c) { return c.role === 'DA'; });
-    var lv = u.areas ? 'Areas' : u.zones ? 'Zones' : 'Territories';
-    var h = '<section class="sec">' + secHead('pin', lv + ' in ' + esc(u.name), 'Lowest first. Tap one to open it.', terr.length) + '<ul class="clist">' +
-      terr.slice().sort(function (a, b) { var da = dukaScoreOf(a), db = dukaScoreOf(b); return Math.min(scoreOf(a), da == null ? 1e9 : da) - Math.min(scoreOf(b), db == null ? 1e9 : db); }).map(childRow).join('') + '</ul>';
-    if (das.length) h += '<div class="sec">' + secHead('shop', 'Duka Assistants in ' + esc(u.name), 'Cash sales and stock at the dukas.', das.length) + '</div><ul class="clist">' + das.slice().sort(function (a, b) { return scoreOf(a) - scoreOf(b); }).map(childRow).join('') + '</ul>';
-    return h + '</section>';
+    var lv = u.areas ? 'Areas' : u.zones ? 'Zones' : 'Territories', live = S.wk === 1;
+    var h = '<section class="sec">' + secHead('pin', lv + ' in ' + esc(u.name) + ', priority by priority', 'Lowest first. The next step is for each one’s weakest priority. Tap a name to open it.', terr.length);
+    h += boardTable(terr, prios(), scoreOf);
+    if (dprios().length) {
+      var drows = das.length ? das : terr;
+      h += '<div class="sec">' + secHead('shop', (das.length ? 'Duka Assistants in ' + esc(u.name) : 'Duka work by ' + lv.toLowerCase().replace(/s$/, '') + ' in ' + esc(u.name)), 'Cash sales and stock at the dukas, on the duka set.', drows.length) + '</div>' + boardTable(drows, dprios(), dukaScoreOf);
+    }
+    return live ? h + '</section>' : '';
   }
   function waitingHTML() {
     if (S.role === 'ta' || S.role === 'da') return '';
@@ -1627,7 +1688,7 @@
     if (u.role === 'DA') return back + daHome(u);
     if (!u.areas && !u.zones && !u.tas) return back + territoryHome(u);
     var zs0 = u.tas ? [u] : u.zones ? u.zones : allZones(u);
-    return back + unitCard(u) + waitingHTML() + (u.zones && S.role === 'ac' ? acActionsHTML(u) : '') + supportHTML(zs0) + gapHTML(u) + prioList(u) + stawiHTML(u) + childList(u) + (u.areas ? closeOutHTML() : '');
+    return back + unitCard(u) + waitingHTML() + (u.zones && S.role === 'ac' ? acActionsHTML(u) : '') + supportHTML(zs0) + gapHTML(u) + prioList(u) + stawiHTML(u) + boardHTML(u) + (u.areas ? closeOutHTML() : '');
   }
   function dukaSetHTML() {
     var l = dpriosWk(), ro = S.role !== 'rm' || S.wk === 0, tot = sum(l, function (p) { return p.weight; });
@@ -1698,9 +1759,9 @@
     if (S.role === 'ac' || S.role === 'zs') {
       var unit = S.role === 'ac' ? sArea() : sZone(), h = unitAcceptHTML(unit) + (dprios().length ? withSet('duka', function () { return unitAcceptHTML(unit); }) : '');
       if (S.role === 'ac') h += waits('A ZS in ' + unit.name + ' has asked to change the time split for their zone.');
-      return h + '<details class="sec"><summary>Each priority in full</summary>' + viewPriorities() + dukaSetHTML() + '</details>';
+      return '<div class="sec">' + forYouHTML(region(), prios()) + '</div>' + h + '<details class="sec"><summary>Each priority in full</summary>' + viewPriorities() + dukaSetHTML() + '</details>';
     }
-    return S.role === 'da' ? dukaSetHTML() : viewPriorities();
+    return S.role === 'da' ? '<div class="sec">' + forYouHTML(region(), prios()) + '</div>' + dukaSetHTML() : viewPriorities();
   }
 
   var VIEWS = { home: viewHome, overview: viewOverview, priorities: viewPrioMerged, cascade: viewCascade, review: viewReview, trend: viewTrend, accept: viewAccept, team: viewTeam, week: viewWeek, data: function () { return viewData() + resetHTML(); } };
