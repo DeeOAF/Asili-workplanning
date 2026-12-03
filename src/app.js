@@ -47,12 +47,12 @@
     if (S.role === 'ta') { var t = sTa(); return { level: 'Territory', name: t.territory, sub: 'TA ' + t.name, id: t.id }; }
     return { level: 'Region', name: reg.name, sub: 'RM ' + reg.rm, id: reg.id };
   }
-  var ROLE_TABS = { rm: ['home', 'priorities', 'team', 'overview', 'cascade', 'review', 'trend', 'week', 'data'], ac: ['home', 'priorities', 'team', 'cascade', 'review', 'trend', 'week', 'data'], zs: ['home', 'priorities', 'team', 'cascade', 'review', 'trend', 'week', 'data'], ta: ['home', 'priorities', 'week', 'review', 'trend', 'data'], da: ['home', 'priorities', 'data'] };
+  var ROLE_TABS = { rm: ['home', 'priorities', 'team', 'engine', 'overview', 'cascade', 'review', 'trend', 'week', 'data'], ac: ['home', 'priorities', 'team', 'engine', 'cascade', 'review', 'trend', 'week', 'data'], zs: ['home', 'priorities', 'team', 'engine', 'cascade', 'review', 'trend', 'week', 'data'], ta: ['home', 'priorities', 'week', 'review', 'trend', 'data'], da: ['home', 'priorities', 'data'] };
   var MAIN_TABS = ['home', 'priorities', 'team'];
   var TAB_GROUPS = [['Plan', ['overview', 'priorities', 'accept']], ['Track', ['cascade', 'review', 'trend']], ['Act', ['team', 'week']], ['Reference', ['data']]];
   function tabLabel(id) {
     return { home: S.role === 'ta' || S.role === 'da' ? 'My week' : 'Home', priorities: 'Priorities', team: S.role === 'zs' ? 'Plans to approve' : 'Plans in my zones',
-      overview: 'All regions', cascade: 'Detailed table', review: 'Scorecards', trend: 'Week on week', week: S.role === 'ta' ? 'Change my plan' : 'A territory’s full plan', data: 'How it works' }[id] || id;
+      engine: 'The engine at work', overview: 'All regions', cascade: 'Detailed table', review: 'Scorecards', trend: 'Week on week', week: S.role === 'ta' ? 'Change my plan' : 'A territory’s full plan', data: 'How it works' }[id] || id;
   }
   var PICON = {
     enrolment: '<circle cx="9" cy="8.5" r="2.6"/><circle cx="15.5" cy="9.5" r="2.1"/><path d="M4.5 18c.6-3 2.4-4.6 4.5-4.6s3.9 1.6 4.5 4.6M13.6 14.2c.6-.4 1.2-.6 1.9-.6 1.8 0 3.2 1.4 3.7 4.4"/>',
@@ -1764,7 +1764,117 @@
     return S.role === 'da' ? '<div class="sec">' + forYouHTML(region(), prios()) + '</div>' + dukaSetHTML() : viewPriorities();
   }
 
-  var VIEWS = { home: viewHome, overview: viewOverview, priorities: viewPrioMerged, cascade: viewCascade, review: viewReview, trend: viewTrend, accept: viewAccept, team: viewTeam, week: viewWeek, data: function () { return viewData() + resetHTML(); } };
+  /* ---------- the engine at work: one priority through the four steps, with the real (made-up) numbers ----------
+     1 each TA's requirement, done and pace line (calcTA); 2 the zone's gap shared among TAs who still owe (allocateZone);
+     3 each TA's ask turned into hours and a plan (planTA); 4 zones and areas as sums of their TAs (aggregate).
+     "Try a change" recomputes the region with one weight or target changed. It is never saved. */
+  function engZones() { return S.role === 'zs' ? [sZone()] : S.role === 'ac' ? sArea().zones : allZones(region()); }
+  function engRes() {
+    var l = prios(), e = S.eng;
+    if (!e || e.reg !== S.region || e.wk !== S.wk) return { res: comp(S.region), l: l, sim: false };
+    var l2 = JSON.parse(JSON.stringify(l)), i = l2.map(function (p) { return p.id; }).indexOf(e.pid);
+    if (i < 0) return { res: comp(S.region), l: l, sim: false };
+    if (e.w != null) {
+      var w = Math.max(5, Math.min(90, e.w)), rest = sum(l2, function (p, j) { return j === i ? 0 : p.weight; }) || 1;
+      l2.forEach(function (p, j) { p.weight = j === i ? w : Math.round(p.weight * (100 - w) / rest); });
+      var diff = 100 - sum(l2, function (p) { return p.weight; }); l2[i === 0 ? 1 % l2.length : 0].weight += diff;
+    }
+    if (e.t != null) l2[i].target = e.t;
+    var key = 'eng|' + S.region + '|' + S.day + '|' + JSON.stringify(l2) + '|' + fixedH();
+    if (!cache[key]) cache[key] = WP.computeRegion(DATA.byId[S.region], l2, S.day, { zoneWeights: zoneWeights(S.region), duka: S.dprios[S.region], dukaZoneWeights: zoneWeights(S.region, 'duka'), fixedHours: fixedH() });
+    return { res: cache[key], l: l2, sim: true };
+  }
+  function engAvg(rows, pid) { return rows.length ? sum(rows, function (r) { return r.calcs[pid].paceProg; }) / rows.length * 100 : 0; }
+  function engBar(c, scale, metric) {
+    var f = function (x) { return Math.max(0, Math.min(100, x / scale * 100)); };
+    return '<div class="eb" role="img" aria-label="Done ' + esc(amt(metric, c.gain)) + ', pace line ' + esc(amt(metric, c.expected)) + ', needed ' + esc(amt(metric, c.need)) + '"><i class="eb-need" style="width:' + f(c.need) + '%"></i><i class="eb-done ' + fcls(statusFromScore(c.paceProg * 100)) + '" style="width:' + f(c.gain) + '%"></i><i class="eb-pace" style="left:' + f(c.expected) + '%"></i></div>';
+  }
+  function viewEngine() {
+    var er = engRes(), res = er.res, l = er.l, base = comp(S.region);
+    var p = l.filter(function (q) { return q.id === S.prio; })[0] || l[0], m = M[p.metric], season = m.kind === 'season';
+    var zs = engZones(), z = zs.filter(function (x) { return x.id === S.engZone; })[0];
+    if (!z) z = zs.slice().sort(function (a, b) { return engAvg(zoneRows(res, a), p.id) - engAvg(zoneRows(res, b), p.id); })[0];
+    var area = DATA.byId[z.areaId], reg = region(), rows = zoneRows(res, z), D = DAYS_LONG[S.day], DL = DAYS_LONG[p.deadline];
+    var h = '<div class="pills" role="group" aria-label="Priority">' + l.map(function (q) { return '<button class="pill" data-act="prio" data-id="' + q.id + '" aria-pressed="' + (q.id === p.id) + '">' + esc(q.title) + '<small>' + q.weight + '%</small></button>'; }).join('') + '</div>';
+    h += '<div class="panel sec eng-ctl"><label class="field"><span>Zone</span><select id="engZone">' + zs.map(function (x) { return '<option value="' + x.id + '"' + (x.id === z.id ? ' selected' : '') + '>' + esc(x.name + ' · ZS ' + x.zs) + '</option>'; }).join('') + '</select></label>' +
+      '<div class="eng-try"><b>Try a change</b> <span class="sub">to ' + esc(p.title) + ', and watch every step below recalculate. Not saved.</span><div class="eng-in">' +
+      '<label class="field"><span>Weight %</span><input type="number" id="engW" min="5" max="90" value="' + p.weight + '"></label>' +
+      '<label class="field"><span>Target' + (season ? ' %' : ' each') + '</span><input type="number" id="engT" min="0" step="' + (season ? '0.5' : '1') + '" value="' + p.target + '"></label>' +
+      (er.sim ? '<button class="btn small" data-act="engReset">Back to the RM’s numbers</button>' : '') + '</div></div></div>';
+    if (er.sim) { var bp = pById(p.id); h += '<p class="note warn sec"><b>Trying a change:</b> weight ' + p.weight + '% (the RM set ' + bp.weight + '%), target ' + esc(targetText(p)) + ' (the RM set ' + esc(targetText(bp)) + '). Other weights scale so the set still totals 100. Nothing is saved or sent.</p>'; }
+
+    // step 1
+    var scale = Math.max.apply(null, rows.map(function (r) { var c = r.calcs[p.id]; return Math.max(c.need, c.gain, 1e-9); }));
+    h += '<section class="sec">' + secHead('target', '1. What each TA owes, and where they stand', 'Worked out for each TA on their own, from their territory’s numbers.') + '<div class="panel"><p class="sub" style="margin-bottom:10px">' +
+      (season ? 'The target is ' + esc(targetText(p)) + '. For each TA that is a share of their own season base, minus what they had already done before this week.' : 'The target is ' + esc(targetText(p)) + ' for every TA.') +
+      ' Needed this week = target − before this week. The <b>pace line</b> is how much should be done by ' + D + ' to reach it by ' + DL + '. The score is done ÷ pace line, at most 100.</p><div class="scroll"><table class="eng-t"><thead><tr><th>Territory · TA</th>' + (season ? '<th class="r">Season base</th><th class="r">Target (' + p.target + '%)</th><th class="r">Before this week</th>' : '') + '<th class="r">Needed this week</th><th class="r">Done by ' + DAYS[S.day] + '</th><th class="r">Pace line</th><th class="r">Score</th><th style="min-width:180px">Done <span class="muted">against the pace line ▏ and what is needed</span></th></tr></thead><tbody>';
+    rows.forEach(function (r) {
+      var c = r.calcs[p.id];
+      h += '<tr><td><b>' + esc(r.ta.territory) + '</b><div class="muted">' + esc(r.ta.name) + '</div></td>' + (season ? '<td class="r n">' + esc(amt(p.metric, c.S || 0)) + '</td><td class="r n">' + esc(withUnit(p.metric, c.base)) + '</td><td class="r n">' + esc(amt(p.metric, c.A0)) + '</td>' : '') +
+        '<td class="r n">' + esc(amt(p.metric, c.need)) + '</td><td class="r n">' + esc(amt(p.metric, c.gain)) + '</td><td class="r n">' + esc(amt(p.metric, c.expected)) + '</td><td class="r"><span class="bd-s ' + ST[statusFromScore(c.paceProg * 100)][1] + ' num">' + Math.round(c.paceProg * 100) + '</span></td><td>' + engBar(c, scale, p.metric) + '</td></tr>';
+    });
+    h += '</tbody></table></div></div></section>';
+
+    // step 2
+    var za = res.zoneAlloc[z.id] && res.zoneAlloc[z.id][p.id];
+    h += '<section class="sec">' + secHead('pin', '2. The zone shares out what is still owed', season ? 'Only TAs who still owe get an ask. Nobody is asked for more than they owe or than their territory can still give.' : 'This is a fixed amount each, so there is nothing to share out: each TA’s ask is what they still owe.') + '<div class="panel">';
+    if (season && za) {
+      h += '<p class="sub" style="margin-bottom:10px">' + esc(z.name) + ' still owes <b>' + esc(amt(p.metric, za.gap)) + '</b> towards the ' + DL + ' target. ' +
+        (za.unabsorbed > 0.5 ? '<b>' + esc(amt(p.metric, za.unabsorbed)) + '</b> cannot be assigned: the TAs who owe it have run out of ' + esc(m.unit) + ' to work with.' : 'All of it is assigned.') + '</p>';
+      h += '<div class="scroll"><table class="eng-t"><thead><tr><th>Territory · TA</th><th class="r">Still owes</th><th class="r">Room left in the territory</th><th class="r">Asked this week</th><th class="r">Share of the zone’s ask</th></tr></thead><tbody>';
+      rows.forEach(function (r) { var c = r.calcs[p.id], own = Math.max(0, c.raw - c.gain);
+        h += '<tr><td><b>' + esc(r.ta.territory) + '</b><div class="muted">' + esc(r.ta.name) + '</div></td><td class="r n">' + (own > 0.01 ? esc(amt(p.metric, own)) : '<span class="muted">nothing</span>') + '</td><td class="r n">' + (isFinite(c.poolLeft) ? esc(amt(p.metric, c.poolLeft)) : '–') + '</td><td class="r n"><b>' + esc(amt(p.metric, c.ask)) + '</b></td><td class="r n">' + Math.round((c.share || 0) * 100) + '%</td></tr>'; });
+      h += '</tbody></table></div>';
+    } else {
+      h += '<ul class="eng-list">' + rows.map(function (r) { var c = r.calcs[p.id]; return '<li><b>' + esc(r.ta.territory) + '</b> (' + esc(r.ta.name) + '): asked <b>' + esc(amt(p.metric, c.ask)) + '</b></li>'; }).join('') + '</ul>';
+    }
+    h += '</div></section>';
+
+    // step 3
+    var hrs = function (r) { return sum(r.plan.days || [], function (dd) { return sum(dd.blocks, function (b) { return b.hours; }); }); };
+    var moved = false;
+    h += '<section class="sec">' + secHead('calendar', '3. Asks become hours: why the three plans differ', 'Each TA’s hours for the rest of the week (after ' + D + ') are split by the weights, but only over priorities they still owe. Time a priority does not need goes to the others, then to check-ins with groups not visited for a while.') + '<div class="eng-cards">';
+    rows.forEach(function (r) {
+      var pl = r.plan, cap = pl.Hrem || 1, br = base.byTA[r.ta.id];
+      var segs = l.filter(function (q) { return !isDA(q); }).map(function (q) { var it = pl.items.filter(function (x) { return x.pid === q.id; })[0]; return { q: q, it: it, h: it ? it.alloc : 0 }; });
+      var ag = pl.ageHours || 0, free = Math.max(0, cap - sum(segs, function (s) { return s.h; }) - ag);
+      h += '<article class="panel eng-c"><div class="eng-ch"><div><b>' + esc(r.ta.territory) + '</b><div class="muted">' + esc(r.ta.name) + ' · overall score ' + Math.round(r.score) + '</div></div>' + stateLine(r.score) + '</div>' +
+        '<div class="eng-stack" role="img" aria-label="Hours by priority">' + segs.map(function (s) { return s.h > 0.01 ? '<i class="pi-' + WP.pillarOfP(s.q) + (s.q.id === p.id ? ' on' : '') + '" style="width:' + (s.h / cap * 100) + '%" title="' + esc(s.q.title) + ' ' + fmtH(s.h) + ' h"></i>' : ''; }).join('') + (ag > 0.01 ? '<i class="eng-age" style="width:' + (ag / cap * 100) + '%" title="Check-ins ' + fmtH(ag) + ' h"></i>' : '') + '</div>' +
+        '<table class="eng-mini"><tbody>' + segs.map(function (s) {
+          var it = s.it, was = br && br.plan.items.filter(function (x) { return x.pid === s.q.id; })[0], dh = er.sim && was ? s.h - was.alloc : 0;
+          return '<tr' + (s.q.id === p.id ? ' class="on"' : '') + '><td><span class="eng-dot pi-' + WP.pillarOfP(s.q) + '"></span>' + esc(s.q.title) + '</td><td class="r n">' + (it && !it.met ? esc(amt(s.q.metric, it.ask)) : '<span class="muted">met</span>') + '</td><td class="r n"><b>' + fmtH(s.h) + ' h</b>' + (Math.abs(dh) > 0.05 ? ' <span class="' + (dh > 0 ? 'up' : 'down') + '">' + (dh > 0 ? '+' : '−') + fmtH(Math.abs(dh)) + '</span>' : '') + (it && it.unscheduled > 0.01 ? '<div class="muted">' + esc(amt(s.q.metric, it.unscheduled)) + ' will not fit</div>' : '') + '</td></tr>';
+        }).join('') + '<tr><td><span class="eng-dot eng-age"></span>Check-ins with groups</td><td></td><td class="r n">' + fmtH(ag) + ' h</td></tr>' + (free > 0.05 ? '<tr><td class="muted">Free</td><td></td><td class="r n muted">' + fmtH(free) + ' h</td></tr>' : '') + '</tbody></table>' +
+        '<p class="sub">' + fmtH(cap) + ' h left this week. ' + engWhy(r, p, l) + '</p></article>';
+      moved = moved || segs.some(function (s) { var was = br && br.plan.items.filter(function (x) { return x.pid === s.q.id; })[0]; return was && Math.abs(s.h - was.alloc) > 0.05; });
+    });
+    h += '</div>' + (er.sim && !moved ? '<p class="note sec"><b>No hours moved in this zone.</b> Weights split the hours only where time is short. Here each TA either has time for everything they owe, or is held back by a deadline rather than by the weight. Try a lower weight, or another zone.</p>' : '') + '</section>';
+
+    // step 4
+    var zoneLine = function (zz) { var zr = zoneRows(res, zz), a = WP.aggregate(zr, p); return { u: zz, a: a, v: engAvg(zr, p.id), n: zr.length }; };
+    var areaLine = function (aa) { var ar = []; aa.zones.forEach(function (zz) { ar = ar.concat(zoneRows(res, zz)); }); return { u: aa, a: WP.aggregate(ar, p), v: engAvg(ar, p.id), n: ar.length }; };
+    var allRows = res.rows, rl = { u: reg, a: WP.aggregate(allRows, p), v: engAvg(allRows, p.id), n: allRows.length };
+    function rollTable(title, lines, cur, lvl) {
+      var mx = Math.max.apply(null, lines.map(function (x) { return Math.max(x.a.need, x.a.gain, 1e-9); }));
+      return '<h3 style="margin:14px 0 8px">' + title + '</h3><div class="scroll"><table class="eng-t"><thead><tr><th>' + lvl + '</th><th class="r">TAs</th><th class="r">Needed</th><th class="r">Done</th><th class="r">Pace line</th><th class="r">Score</th><th style="min-width:160px"></th></tr></thead><tbody>' +
+        lines.slice().sort(function (x, y) { return x.v - y.v; }).map(function (x) { return '<tr' + (x.u.id === cur ? ' class="on"' : '') + '><td><b>' + esc(x.u.name) + '</b>' + (x.u.id === cur ? ' <span class="muted">(shown above)</span>' : '') + '</td><td class="r n">' + x.n + '</td><td class="r n">' + esc(amt(p.metric, x.a.need)) + '</td><td class="r n">' + esc(amt(p.metric, x.a.gain)) + '</td><td class="r n">' + esc(amt(p.metric, x.a.expected)) + '</td><td class="r"><span class="bd-s ' + ST[statusFromScore(x.v)][1] + ' num">' + Math.round(x.v) + '</span></td><td>' + engBar({ need: x.a.need, gain: x.a.gain, expected: x.a.expected, paceProg: x.v / 100 }, mx, p.metric) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+    }
+    h += '<section class="sec">' + secHead('chart', '4. Rolling up: zones, areas, the region', 'Totals are sums of the TAs below. The score is the average of each TA’s score, so a TA far ahead cannot hide one who is behind.') + '<div class="panel">' +
+      rollTable('Zones in ' + esc(area.name), area.zones.map(zoneLine), z.id, 'Zone') +
+      (S.role !== 'zs' ? rollTable('Areas in ' + esc(reg.name), reg.areas.map(areaLine), area.id, 'Area') : '') +
+      '<p class="sub" style="margin-top:12px"><b>' + esc(reg.name) + '</b>: ' + rl.n + ' TAs need ' + esc(amt(p.metric, rl.a.need)) + ' this week, have done ' + esc(amt(p.metric, rl.a.gain)) + ' against a pace line of ' + esc(amt(p.metric, rl.a.expected)) + '. Score ' + Math.round(rl.v) + '.</p></div></section>';
+    return h;
+  }
+  function engWhy(r, p, l) {
+    var it = r.plan.items.filter(function (x) { return x.pid === p.id; })[0], c = r.calcs[p.id], t = esc(p.title.toLowerCase());
+    if (!it || it.met || c.ask <= 0.01) return 'Nothing more is owed on ' + t + ', so its ' + p.weight + '% goes to the other priorities.';
+    if (it.unscheduled > 0.01 && it.budget > it.alloc + 0.05) return 'Its ' + p.weight + '% would give ' + fmtH(it.budget) + ' h, but only ' + fmtH(it.alloc) + ' h fit before the ' + DAYS_LONG[p.deadline] + ' deadline, so ' + esc(amt(p.metric, it.unscheduled)) + ' will not fit. More weight will not help here; a later deadline or more staff time would.';
+    if (it.unscheduled > 0.01) return 'Its ' + p.weight + '% gives ' + fmtH(it.alloc) + ' h, short of the ' + fmtH(it.needH) + ' h the ask needs, so ' + esc(amt(p.metric, it.unscheduled)) + ' will not fit. More weight would help.';
+    if (it.alloc > it.baseBudget + 0.05) return 'Gets more than its ' + p.weight + '% (' + fmtH(it.baseBudget) + ' h) because other priorities need less time.';
+    return 'Its ' + p.weight + '% share (' + fmtH(it.baseBudget) + ' h) covers what is owed on ' + t + '.';
+  }
+
+
+  var VIEWS = { engine: viewEngine, home: viewHome, overview: viewOverview, priorities: viewPrioMerged, cascade: viewCascade, review: viewReview, trend: viewTrend, accept: viewAccept, team: viewTeam, week: viewWeek, data: function () { return viewData() + resetHTML(); } };
 
 
   /* ---------- saving: shared state in the page's database (on claude.ai only) ----------
@@ -1850,7 +1960,7 @@
     var more = allowed.filter(function (t) { return MAIN_TABS.indexOf(t) < 0; });
     if (more.length) {
       var inMore = more.indexOf(S.tab) >= 0;
-      h += '<details class="more"><summary' + (inMore ? ' class="on"' : '') + '>More' + (inMore ? ': ' + esc(tabLabel(S.tab)) : '') + '</summary><div class="more-m">' +
+      h += '<details class="more"><summary' + (inMore ? ' class="on"' : '') + '>More' + (inMore ? '<span class="tl-more">: ' + esc(tabLabel(S.tab)) + '</span>' : '') + '</summary><div class="more-m">' +
         more.map(function (t) { return '<button data-tab="' + t + '" aria-selected="' + (t === S.tab) + '">' + esc(tabLabel(t)) + '</button>'; }).join('') +
         '<a class="more-ext" href="' + farmUrl() + '" target="_blank" rel="noopener">Farm Planner <span aria-hidden="true">↗</span><span class="sr"> (opens in a new tab)</span></a></div></details>';
     }
@@ -1882,7 +1992,7 @@
     }).join('');
   }
 
-  var VHEAD = {
+  var VHEAD = { engine: ['chart', 'Track', 'One priority, followed from each TA’s numbers to their week’s plan and up to the region. All figures are made up.'],
     priorities: ['target', 'Plan', 'Set the week’s priorities, accept them or adjust the weights.'],
     team: ['check', 'Act', 'Plans sent for approval, and how each territory and Duka Assistant stands.'],
     overview: ['globe', 'More', 'Every region side by side, with what each RM set.'],
@@ -1958,6 +2068,7 @@
     if (act === 'goAccept') return setTab('accept');
     if (act === 'goWeek') return setTab('week');
     if (act === 'prio') { S.prio = b.dataset.id; return render(); }
+    if (act === 'engReset') { S.eng = null; return render(); }
     if (act === 'toggle') { var id = b.dataset.id, def = id === S.region || id.indexOf('-a') > -1 && id.indexOf('-z') < 0 || (S.role === 'zs' && id === sZone().id); S.open[id] = !isOpen(id, def); return render(); }
     if (act === 'expandAll') { allZones(region()).forEach(function (z) { S.open[z.id] = true; S.open[z.areaId] = true; }); S.open[S.region] = true; return render(); }
     if (act === 'collapseAll') { allZones(region()).forEach(function (z) { S.open[z.id] = false; S.open[z.areaId] = true; }); return render(); }
@@ -2149,6 +2260,13 @@
   }
   function onChange(e) {
     var t = e.target;
+    if (t.id === 'engZone') { S.engZone = t.value; return render(); }
+    if (t.id === 'engW' || t.id === 'engT') {
+      var ep = S.prio && pById(S.prio).id === S.prio ? S.prio : prios()[0].id, cur = S.eng && S.eng.pid === ep && S.eng.reg === S.region ? S.eng : { pid: ep, reg: S.region, wk: S.wk, w: null, t: null };
+      var val = parseFloat(t.value); if (isNaN(val)) return;
+      if (t.id === 'engW') cur.w = val; else cur.t = val;
+      S.eng = cur; return render();
+    }
     if (t.dataset.df) {
       var dp = dpriosWk()[+t.dataset.di], df = t.dataset.df;
       if (df === 'pillar') dp.pillar = t.value;

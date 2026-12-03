@@ -58,7 +58,7 @@
   var REGION_DEFS = [
     {
       id: 'mkc', name: 'Mount Kenya and Coast', rm: 'Njeri Mwangi', basis: 'Style taken from the weekly enrolment and repayment notes',
-      areas: [['Mt Kenya A', 'Caroline Wafula'], ['Mt Kenya B', 'Ibrahim Salim'], ['Coast', 'Zawadi Mwalimu']],
+      areas: [['Mt Kenya A', 'Caroline Wafula'], ['Mt Kenya B', 'Ibrahim Salim'], ['Meru', 'Kendi Mutua'], ['Embu', 'Muthoni Njagi'], ['Kirinyaga', 'Wanjiru Kariuki'], ['Murang\'a', 'Kamau Ndungu'], ['Kilifi', 'Rehema Baya'], ['Coast', 'Zawadi Mwalimu']],
       also: { AC: ['Review the Healthy Path with your ZSs and agree an execution plan for each zone.', 'Check progress every morning and support the lagging zones first.'],
               ZS: ['Help each TA build a workplan and pick the clients and GLs to start with.', 'Review progress with every TA each day.'] },
       prios: [
@@ -82,7 +82,7 @@
     },
     {
       id: 'rift', name: 'Rift', rm: 'Kiprono Cheruiyot', basis: 'Illustrative priorities: no Rift notes seen yet',
-      areas: [['Rift North', 'Jepkoech Langat'], ['Rift South', 'Mutai Kiprop']],
+      areas: [['Rift North', 'Jepkoech Langat'], ['Rift South', 'Mutai Kiprop'], ['Nakuru', 'Chebet Rotich'], ['Kericho', 'Kipkemoi Ngetich'], ['Bomet', 'Cherono Koech'], ['Uasin Gishu', 'Kibet Tanui'], ['Trans Nzoia', 'Wekesa Simiyu'], ['Elgeyo', 'Jelagat Kosgei']],
       also: { AC: ['Plan HVC visits by zone so no zone is left for Friday.'], ZS: ['Book training slots for your TAs on Monday.'] },
       prios: [
         P('p1', 'hvc', 'HVC visits', 'Every TA visits 30 HVC clients this week, soya and sunflower first.', 30, 4, 40, {
@@ -103,7 +103,7 @@
     },
     {
       id: 'uw', name: 'Upper Western', rm: 'Namukhula Wekesa', basis: 'Illustrative priorities: no Upper Western notes seen yet',
-      areas: [['Upper Western East', 'Simiyu Barasa'], ['Upper Western West', 'Nekesa Wanyama']],
+      areas: [['Upper Western East', 'Simiyu Barasa'], ['Upper Western West', 'Nekesa Wanyama'], ['Bungoma', 'Wafula Makokha'], ['Kimilili', 'Nasimiyu Wanjala'], ['Webuye', 'Masinde Wekesa'], ['Malakisi', 'Nafula Khisa'], ['Kitale', 'Barasa Mukhwana'], ['Cheptais', 'Naliaka Sifuna']],
       also: { AC: ['Review GL scoping lists with each ZS on Tuesday.'], ZS: ['Confirm scoped GLs with a call before enrolment.'] },
       prios: [
         P('p1', 'repaid', 'Repayment', 'Reach 68% repayment by Friday. Every TA works their own arrears list.', 68, 4, 45, {
@@ -124,7 +124,7 @@
     },
     {
       id: 'lw', name: 'Lower Western', rm: 'Otieno Ouma', basis: 'Style taken from the Weekly Focus note and the Stawi Station note',
-      areas: [['Lower Western North', 'Atieno Opiyo'], ['Lower Western South', 'Awino Onyango']],
+      areas: [['Lower Western North', 'Atieno Opiyo'], ['Lower Western South', 'Awino Onyango'], ['Kakamega', 'Shikuku Amukoye'], ['Butere', 'Khavere Ingosi'], ['Mumias', 'Wangila Ouma'], ['Vihiga', 'Kageha Mmbone'], ['Busia', 'Okumu Wandera'], ['Teso', 'Akello Emojong']],
       also: { AC: ['Support the lagging zones on repayment first.'], ZS: ['Stawi Station: finish socketing by Thursday.', 'Send the weekly KPI form by Friday noon.'] },
       prios: [
         P('p1', 'repaid', 'Repayment completion', 'Lift repayment to 70% by Friday. Every TA reaches 70% on their own portfolio.', 70, 4, 45, {
@@ -145,7 +145,7 @@
     },
     {
       id: 'nyz', name: 'Nyanza', rm: 'Achieng Awino', basis: 'Illustrative priorities: no Nyanza notes seen yet',
-      areas: [['Nyanza North', 'Auma Odhiambo'], ['Nyanza South', 'Omondi Okoth']],
+      areas: [['Nyanza North', 'Auma Odhiambo'], ['Nyanza South', 'Omondi Okoth'], ['Kisumu', 'Achieng Owuor'], ['Siaya', 'Otieno Ochieng'], ['Homa Bay', 'Akinyi Odera'], ['Migori', 'Odhiambo Ongeri'], ['Kisii', 'Kerubo Nyamweya'], ['Nyamira', 'Moraa Onsongo']],
       also: { AC: ['Keep one training day free in every zone.'], ZS: ['Share the enrolment list with TAs on Monday.'] },
       prios: [
         P('p1', 'clients', 'Client enrolment', 'Reach 10% of clients enrolled by Friday.', 10, 4, 40, {
@@ -211,10 +211,10 @@
       var storyArea = rd.areas.length - 1; // last area carries the weak zone
       rd.areas.forEach(function (ad, ai) {
         var area = { id: rd.id + '-a' + (ai + 1), name: ad[0], ac: ad[1], zones: [], regionId: rd.id };
-        for (var zi = 0; zi < 3; zi++) {
+        for (var zi = 0; zi < 5; zi++) {
           var zoneEffect = (ai === storyArea && zi === 1) ? 0.58 : 0.82 + rand() * 0.36;
           var zone = { id: area.id + '-z' + (zi + 1), name: ad[0] + ' Z' + (zi + 1), zs: personName(), tas: [], areaId: area.id, regionId: rd.id, effect: zoneEffect };
-          for (var ti = 0; ti < 5; ti++) {
+          for (var ti = 0; ti < 3; ti++) {
             var featured = (rd.id === 'mkc' && ai === 0 && zi === 0 && ti === 2);
             var f = clip((1 + 0.22 * randn()) * zoneEffect, 0.3, 1.7);
             if (featured) f = 0.86;

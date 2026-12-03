@@ -4,7 +4,7 @@ Single-file HTML prototype, its own repository and Vercel project (the Farm Plan
 
 ## Rules that must hold
 - All data is generated (engine.js generateData, hashRng for deterministic history). Never present it as real. Keep the "made-up data" label.
-- Hierarchy is always Region > Area > Zone > Territory. Each TA holds one territory; screens name the territory first and the TA second.
+- Hierarchy is always Region > Area > Zone > Territory: each region has 8 areas, each area 5 zones, each zone 3 TAs and 2 DAs (600 TAs in all). Each TA holds one territory; screens name the territory first and the TA second.
 - DRMs are treated as RMs. YFOs are excluded. Duka Assistants (DAs, 2 per zone) are a separate branch under the ZS, beside the territories.
 - Order of work in the engine: (1) per TA and priority: requirement, delivered, pace line, distance (calcTA); (2) share a zone gap among TAs who are behind for season targets (allocateZone); (3) areas and zones are sums of TA numbers (aggregate); (4) only then turn each TA's ask into hours (planTA): weights over unmet priorities, spare hours to ageing check-ins.
 - Score = per TA min(1, delivered / pace-line expectation), weighted by the RM's weights over the priorities that unit is accountable for. Bands: on track >= 95, slipping >= 82, behind >= 60, critical < 60.
@@ -28,6 +28,7 @@ Single-file HTML prototype, its own repository and Vercel project (the Farm Plan
   - Plans: approval comments are kept (approveComment) and shown to staff; when priorities change after acceptance, changeSummaryHTML lists what changed and the plan must be accepted again (pl.prioSig). Zones show weights in use with their source; simulations use local weights.
 - Written for the viewer: Priorities shows "What this means for you" (forYouHTML): RM sees whether the week fits a TA's hours and what each level is asked; AC/ZS see their own part, their unit's standing and the unit below most behind; TA/DA see their part, what is still theirs and the hours their plan gives it. Priority lines on homes carry "Your part" (p.aud for the viewer's role).
 - Manager homes list the units below as a scoreboard (boardHTML): one row per unit, lowest first, a score per priority, and a next step for its weakest priority in the words of the person who leads that unit (AC, ZS, TA, DA). Duka work has its own board. On phones the next step sits under the name.
+- The engine at work (viewEngine, More, RM/AC/ZS): one priority for one zone through the four engine steps (calcTA numbers per TA, allocateZone shares, planTA hours per TA side by side, roll-up to zones and areas). "Try a change" (S.eng, never saved) recomputes the region with one weight or target changed and shows the hour deltas; it explains when a deadline, not the weight, limits the hours.
 - Keep it simple: each role has one home (RM/AC/ZS: their unit with priorities and the units below it, lowest first; TA/DA: My week). Main nav is Home, Priorities, Plans to approve; everything else sits under More. Answer first in plain words, reasons inside "How is this worked out?".
 
 ## Files

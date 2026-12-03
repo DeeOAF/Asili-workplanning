@@ -5,7 +5,7 @@ function ok(cond, msg) { if (!cond) { fails++; console.log('FAIL:', msg); } else
 
 const data = WP.generateData();
 const data2 = WP.generateData();
-ok(data.tas.length === 165, 'generates 165 TAs across 5 regions (got ' + data.tas.length + ')');
+ok(data.tas.length === 600, 'generates 600 TAs (8 areas x 5 zones x 3 TAs) across 5 regions (got ' + data.tas.length + ')');
 ok(JSON.stringify(data.tas[10].daily) === JSON.stringify(data2.tas[10].daily), 'same seed gives the same data');
 ok(data.tas.some(t => t.name === 'Doreen Achieng'), 'featured TA exists');
 ok(new Set(data.tas.map(t => t.name)).size === data.tas.length, 'TA names are unique');
@@ -45,7 +45,7 @@ for (const reg of data.regions) {
   console.log('       week check:', wc.items.map(i => i.pid + ' budget ' + i.budget.toFixed(1) + 'h need ' + i.needH.toFixed(1) + 'h short ' + i.short.toFixed(1)).join(' | '), 'free', wc.free.toFixed(1));
   const nc = WP.normCheck(reg, prios);
   nc.forEach(n => console.log('       norm:', n.norm + '/day implies', n.implied, 'vs need', n.needUnits.toFixed(1), 'ratio', n.ratio.toFixed(1)));
-  ok(counts.ahead + counts.on + counts.slip + counts.behind + counts.critical === 30 || reg.id === 'mkc', reg.name + ': every TA has a status');
+  ok(counts.ahead + counts.on + counts.slip + counts.behind + counts.critical === 120, reg.name + ': every TA has a status');
   const spread = Object.values(counts).filter(v => v > 0).length;
   ok(spread >= 3, reg.name + ': statuses are varied (' + spread + ' kinds)');
 }
