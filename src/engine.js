@@ -25,6 +25,7 @@
     glcalls:  { label: 'GL validation calls',     unit: 'calls',   kind: 'count',  hrs: 0.25,      mean: 4.1 },
     trees:    { label: 'Tree and poultry orders',  unit: 'orders',  kind: 'count',  hrs: 0.5,       mean: 2.6 },
     aggr:     { label: 'Produce aggregated',       unit: 'bags',    kind: 'count',  hrs: 0.3,       mean: 7.5 },
+    contact:  { label: 'Groups not contacted lately', unit: 'groups', kind: 'rule',  hrs: 0.75,      mean: 0, rule: 'Reach every group nobody has contacted for this many days or more' },
     // Duka Assistants: a separate workforce selling for cash at the dukas (TAs sell on credit and do extension)
     dsales:   { label: 'Duka cash sales',          unit: 'KES',        kind: 'count', hrs: 1 / 25000, mean: 38000, owner: 'DA' },
     tms:      { label: 'TMS validations',          unit: 'validations', kind: 'count', hrs: 0.4,      mean: 4.2,   owner: 'DA' },
@@ -38,7 +39,7 @@
     trees:       { label: 'Trees & Poultry', short: 'Trees', metrics: ['trees'] },
     enrolment:   { label: 'Enrolment', short: 'Enrol', metrics: ['clients', 'groups'] },
     repayment:   { label: 'Repayment', short: 'Repay', metrics: ['repaid'] },
-    extension:   { label: 'Extension', short: 'Ext', metrics: ['training', 'scoped', 'glcalls'] },
+    extension:   { label: 'Extension', short: 'Ext', metrics: ['training', 'scoped', 'glcalls', 'contact'] },
     hvc:         { label: 'HVC', short: 'HVC', metrics: ['hvc'] },
     aggregation: { label: 'Aggregation', short: 'Aggr', metrics: ['aggr'] },
     duka:        { label: 'Duka', short: 'Duka', metrics: ['dsales', 'tms', 'invvar', 'expiry'] },
@@ -48,7 +49,7 @@
   function pillarOfP(p) { return p && p.pillar && PILLARS[p.pillar] ? p.pillar : pillarOf(p.metric); }
   function pillarOf(metric) { for (var k in PILLARS) if (PILLARS[k].metrics.indexOf(metric) >= 0) return k; return null; }
 
-  var KIND_LABEL = { season: 'Trajectory', rate: 'Rate', count: 'Per person' };
+  var KIND_LABEL = { season: 'Trajectory', rate: 'Rate', count: 'Per person', rule: 'Rule on the data' };
 
   /* ---------- default regional priorities (illustrative) ---------- */
   function P(id, metric, title, text, target, deadline, weight, extra) {
@@ -64,12 +65,14 @@
       also: { AC: ['Review the Healthy Path with your ZSs and agree an execution plan for each zone.', 'Check progress every morning and support the lagging zones first.'],
               ZS: ['Help each TA build a workplan and pick the clients and GLs to start with.', 'Review progress with every TA each day.'] },
       prios: [
-        P('p1', 'groups', 'Group enrolment', 'Reach 8% of our group target by Friday and 35% by 30 November. Every TA enrols at least 1 group a day, starting with last season finishers and GLs already scoped.', 8, 4, 50, { norm: 1,
+        P('p1', 'groups', 'Group enrolment', 'Reach 8% of our group target by Friday and 35% by 30 November. Every TA enrols at least 1 group a day, starting with last season finishers and GLs already scoped.', 8, 4, 40, { norm: 1,
           aud: { AC: 'Rank zones by gap and support the furthest behind first.', ZS: 'Sit with the TAs carrying most of the gap and fix their week.', TA: 'Enrol a group a day, finishers and scoped GLs first.' } }),
         P('p2', 'repaid', 'Repayment', 'Lift portfolio repayment to 66% by Saturday. Chase the biggest arrears first.', 66, 5, 30, {
           aud: { AC: 'Watch zone repayment each morning.', ZS: 'Pair TAs with the biggest arrears for joint visits.', TA: 'Collect from the largest arrears first.' } }),
-        P('p3', 'glcalls', 'GL validation calls', 'Finish 12 GL validation calls each by Wednesday 11am.', 12, 2, 20, {
-          aud: { AC: 'Confirm every ZS has the call list.', ZS: 'Check calls are done before the Wednesday deadline.', TA: 'Call your GLs before any group visit.' } })
+        P('p3', 'glcalls', 'GL validation calls', 'Finish 12 GL validation calls each by Wednesday 11am.', 12, 2, 10, {
+          aud: { AC: 'Confirm every ZS has the call list.', ZS: 'Check calls are done before the Wednesday deadline.', TA: 'Call your GLs before any group visit.' } }),
+        P('p4', 'contact', 'Reach groups not contacted lately', 'Reach out to every group not contacted in the past 30 days by Friday.', 100, 4, 20, {
+          days: 30, aud: { AC: 'Compare each zone’s list of groups not contacted and push the longest lists first.', ZS: 'Check each TA’s flagged groups daily and help with the longest gaps.', TA: 'Reach your flagged groups, longest gap first.' } })
       ],
       duka: [
         P('d1', 'dsales', 'Duka cash sales', 'Each Duka Assistant sells KES 180,000 for cash by Friday, seed and fertiliser first.', 180000, 4, 40, {
@@ -236,7 +239,7 @@
             };
             var daily = {};
             Object.keys(METRICS).forEach(function (mk) {
-              if (ownedByDA(mk) || mk === 'trees' || mk === 'aggr') return;
+              if (ownedByDA(mk) || mk === 'trees' || mk === 'aggr' || mk === 'contact') return;
               var arr = [];
               for (var di = 0; di < 6; di++) {
                 var dayF = di === 5 ? 0.4 : 1;
@@ -249,7 +252,7 @@
               }
               daily[mk] = arr;
             });
-            Object.keys(METRICS).forEach(function (mk) { if (ownedByDA(mk)) daily[mk] = [0, 0, 0, 0, 0, 0]; });
+            Object.keys(METRICS).forEach(function (mk) { if (ownedByDA(mk) || mk === 'contact') daily[mk] = [0, 0, 0, 0, 0, 0]; });
             ['trees', 'aggr'].forEach(function (mk) {
               var hr2 = hashRng('nm|' + rd.id + ai + zi + ti + mk), arr2 = [];
               for (var di = 0; di < 6; di++) { var x2 = METRICS[mk].mean * f * (di === 5 ? 0.4 : 1) * clip(1 + 0.35 * gauss('nmg|' + rd.id + ai + zi + ti + mk + di), 0.2, 2.2), fl2 = Math.floor(x2); arr2.push(fl2 + (hr2() < x2 - fl2 ? 1 : 0)); }
@@ -271,6 +274,9 @@
                 arrears: rng() < 0.7 ? Math.round(rint(4000, 70000) / 500) * 500 : 0,
                 lastContact: rint(3, 70)
               });
+              var hc = hashRng('contact|' + rd.id + ai + zi + ti + gi), cd = -1;
+              for (var cdi = 0; cdi < 6 && cd < 0; cdi++) if (hc() < 0.11 * clip(f, 0.4, 1.4) * (cdi === 5 ? 0.5 : 1)) cd = cdi;
+              gl[gl.length - 1].contactDay = cd; // day this week the group was reached (-1 = not yet)
             }
             var ta = {
               id: 'ta' + (++idc), name: featured ? 'Doreen Achieng' : personName(),
@@ -343,10 +349,12 @@
     var m = METRICS[p.metric], S = null, base;
     if (m.kind === 'season') { S = ta.season[p.metric]; base = p.target / 100 * S; }
     else if (m.kind === 'rate') { S = ta.due; base = p.target / 100 * S; }
+    else if (m.kind === 'rule') { var fl = flaggedGroups(ta, p); S = fl.length; base = Math.ceil(p.target / 100 * S - 1e-9); }
     else { base = p.target; }
     var A0 = ta.A0[p.metric] || 0;
     var gain = 0;
-    for (var i = 0; i <= d; i++) gain += ta.daily[p.metric][i];
+    if (m.kind === 'rule') gain = Math.min(base, fl.filter(function (g) { return g.contactDay >= 0 && g.contactDay <= d; }).length);
+    else for (var i = 0; i <= d; i++) gain += ta.daily[p.metric][i];
     var raw = base - A0;
     var need = Math.max(0, raw);
     var pace = paceAt(d, p.deadline);
@@ -361,10 +369,16 @@
       pace: pace, expected: expected, distance: distance, remaining: remaining,
       progress: progress, paceProg: paceProg, poolLeft: poolLeft, ask: remaining
     };
+    if (m.kind === 'rule') { c.flagged = fl; c.days = p.days || 30; c.d0 = d; }
     c.status = statusOf(c);
     return c;
   }
 
+  /* a rule priority reads the visit data: which of this TA's groups match the rule at the start of the week */
+  function flaggedGroups(ta, p) {
+    var days = p.days || 30;
+    return (ta.groups || []).filter(function (g) { return g.lastContact >= days; }).sort(function (a, b) { return b.lastContact - a.lastContact; });
+  }
   function naCalc(p) {
     return { pid: p.id, metric: p.metric, kind: 'count', S: null, base: 0, A0: 0, raw: 0, need: 0, gain: 0, pace: 1, expected: 0, distance: 0, remaining: 0, progress: 1, paceProg: 1, poolLeft: 0, ask: 0, status: 'done', na: true };
   }
@@ -426,6 +440,7 @@
     var dayCap = function (di) { return Math.round(DAY_CAP[di] * capF * 4) / 4; };
     var Hrem = sum(days, dayCap);
 
+    var TRV = opts.travelH != null ? opts.travelH : TRAVEL_H; // movement time per place, set by an admin
     var lane = !!row.isDA, inLane = function (p) { return ownedByDA(p.metric) === lane; };
     var wTA = sum(prios, function (p) { return inLane(p) ? p.weight : 0; }) || 100;
     // 1. what each priority still needs, in hours
@@ -456,7 +471,7 @@
     days.forEach(function (di) {
       var c = dayCap(di), el = open.filter(function (it) { return (it.overdue || di <= it.p.deadline) && it.daysLeft > 0; });
       if (!el.length) { travel[di] = 0; spareDays.push(di); return; }
-      var tr = Math.min(c, TRAVEL_H * el.filter(function (it) { return !DESK[it.p.metric]; }).length), net = c - tr, W = sum(el, function (it) { return it.weight; }), left = net;
+      var tr = Math.min(c, TRV * el.filter(function (it) { return !DESK[it.p.metric]; }).length), net = c - tr, W = sum(el, function (it) { return it.weight; }), left = net;
       travel[di] = tr;
       el.forEach(function (it, j) {
         var hh = j === el.length - 1 ? left : Math.min(left, Math.round(net * it.weight / W * 4) / 4);
@@ -490,11 +505,12 @@
       .sort(function (a, b) { return (b.overdue - a.overdue) || (a.p.deadline - b.p.deadline) || (b.weight - a.weight); });
 
     // 3. a day no priority is open on goes to groups nobody has contacted for six weeks, one hour each, each group once
-    var ageing = row.ta.groups.filter(function (g) { return g.lastContact >= AGEING_DAYS; }).sort(function (a, b) { return b.lastContact - a.lastContact; });
+    var ruleOn = prios.some(function (p) { return p.metric === 'contact'; }); // a contact rule already covers these groups
+    var ageing = ruleOn ? [] : row.ta.groups.filter(function (g) { return g.lastContact >= AGEING_DAYS; }).sort(function (a, b) { return b.lastContact - a.lastContact; });
     var ageBlocks = {}, ai = 0, cap = {};
     spareDays.forEach(function (di) {
       var c = dayCap(di);
-      if (ai < ageing.length && c >= 1 + TRAVEL_H - 1e-9) { travel[di] = TRAVEL_H; c -= TRAVEL_H; }
+      if (ai < ageing.length && c >= 1 + TRV - 1e-9) { travel[di] = TRV; c -= TRV; }
       while (ai < ageing.length && c >= 1 - 1e-9) { (ageBlocks[di] = ageBlocks[di] || []).push(ageing[ai++]); c -= 1; }
       cap[di] = c;
     });
@@ -528,7 +544,7 @@
       });
       if (travel[di] > 1e-9) blocks.unshift({ pid: 'travel', title: 'Travel', metric: null, hours: travel[di], units: null, who: ['You'], where: places.join(', '),
         text: places.length > 1 ? 'Travel between ' + places.slice(0, -1).join(', ') + ' and ' + places[places.length - 1] : 'Travel to ' + (places[0] || 'the field') + ' and back',
-        reasons: ['Travel counts inside the working day: about ' + Math.round(TRAVEL_H * 60) + ' minutes for each place visited'], part: 'Through the day', overdue: false });
+        reasons: ['Travel counts inside the working day: about ' + Math.round(TRV * 60) + ' minutes for each place visited (set by an admin)'], part: 'Through the day', overdue: false });
       return { i: di, label: DAYS[di], date: DAY_DATES[di], cap: c, blocks: blocks, used: Math.round(sum(blocks, function (b) { return b.hours; }) * 100) / 100 };
     });
     var travelH = sum(days, function (di) { return travel[di] || 0; });
@@ -595,6 +611,14 @@
       ptr[p.id] = k + 1;
       who = ['Group leader, ' + s1.name]; where = s1.village;
       var ns = Math.max(1, Math.round(units)); text = ns === 1 ? 'Scope the group leader of ' + s1.name + ' (' + s1.members + ' members)' : 'Scope about ' + ns + ' GLs, starting with the group leader of ' + s1.name + ' (' + s1.members + ' members)';
+    } else if (m === 'contact') {
+      var fl2 = (calc.flagged || []).filter(function (g) { return !(g.contactDay >= 0 && g.contactDay <= (calc.d0 != null ? calc.d0 : -1)); });
+      var n2 = Math.max(1, Math.round(units)), pk = [];
+      for (var q = 0; q < n2 && fl2.length; q++) pk.push(fl2[(k + q) % fl2.length]);
+      ptr[p.id] = k + n2;
+      who = pk.map(function (g) { return g.name + ' group'; }); where = pk.length ? pk[0].village : '';
+      text = 'Reach ' + pk.slice(0, 3).map(function (g) { return g.name + ' (' + g.lastContact + ' days)'; }).join(', ') + (pk.length > 3 ? ' and ' + (pk.length - 3) + ' more' : '') + (where ? ', starting in ' + where : '');
+      reasons.push('Rule: no contact for ' + (calc.days || 30) + ' days or more. Longest gap first.');
     } else if (m === 'repaid') {
       // name enough groups in arrears, largest first, to cover the amount
       var l3 = ranked(ta, 'arrears', function (a, b) { return b.arrears - a.arrears; }).filter(function (g) { return g.arrears > 0; });
@@ -657,7 +681,7 @@
           var sc = daP.length ? sum(daP, function (p) { return p.weight * calcs[p.id].paceProg; }) / wsD * 100 : 100;
           var rowD = { ta: o, zone: zone, area: area, calcs: calcs, isDA: true, score: sc, status: sc >= 95 ? 'on' : sc >= 82 ? 'slip' : sc >= 60 ? 'behind' : 'critical' };
           var dzw = opts.dukaZoneWeights && opts.dukaZoneWeights[zone.id];
-          rowD.plan = planTA(rowD, dzw ? daP.map(function (p, i) { var c = {}; Object.keys(p).forEach(function (k) { c[k] = p[k]; }); c.weight = dzw[i]; return c; }) : daP, d, { fixedHours: opts.fixedHours });
+          rowD.plan = planTA(rowD, dzw ? daP.map(function (p, i) { var c = {}; Object.keys(p).forEach(function (k) { c[k] = p[k]; }); c.weight = dzw[i]; return c; }) : daP, d, { fixedHours: opts.fixedHours, travelH: opts.travelH });
           rowD.localWeights = dzw || null;
           dRows.push(rowD); byDA[o.id] = rowD; return rowD;
         });
@@ -672,7 +696,7 @@
           var allGood = taP.every(function (p) { var s = r.calcs[p.id].status; return s === 'ahead' || s === 'done'; });
           r.status = allGood ? 'ahead' : r.score >= 95 ? 'on' : r.score >= 82 ? 'slip' : r.score >= 60 ? 'behind' : 'critical';
           var zw = opts.zoneWeights && opts.zoneWeights[zone.id];
-          r.plan = planTA(r, zw ? prios.map(function (p, i) { var c = {}; Object.keys(p).forEach(function (k) { c[k] = p[k]; }); c.weight = zw[i]; return c; }) : prios, d, { fixedHours: opts.fixedHours });
+          r.plan = planTA(r, zw ? prios.map(function (p, i) { var c = {}; Object.keys(p).forEach(function (k) { c[k] = p[k]; }); c.weight = zw[i]; return c; }) : prios, d, { fixedHours: opts.fixedHours, travelH: opts.travelH });
           r.localWeights = zw || null;
           rows.push(r); byTA[r.ta.id] = r;
         });
@@ -705,11 +729,12 @@
   }
 
   /* what the weights imply for time, before the week starts */
-  function weekCheck(region, prios, fixedHours) {
+  function weekCheck(region, prios, fixedHours, travelPer) {
+    var TRV = travelPer != null ? travelPer : TRAVEL_H;
     var WH0 = Math.max(0, WEEK_HOURS - (fixedHours || 0)), tas = [];
     // travel counts inside the day: about 30 minutes for each field priority open that day
     var travelH = 0;
-    for (var di = 0; di < 6; di++) travelH += TRAVEL_H * prios.filter(function (p) { return !ownedByDA(p.metric) && !DESK[p.metric] && di <= p.deadline; }).length * (WH0 / WEEK_HOURS);
+    for (var di = 0; di < 6; di++) travelH += TRV * prios.filter(function (p) { return !ownedByDA(p.metric) && !DESK[p.metric] && di <= p.deadline; }).length * (WH0 / WEEK_HOURS);
     var WH = Math.max(0, WH0 - travelH);
     region.areas.forEach(function (a) { a.zones.forEach(function (z) { z.tas.forEach(function (t) { tas.push(t); }); }); });
     var wT = sum(prios, function (p) { return ownedByDA(p.metric) ? 0 : p.weight; }) || 1;

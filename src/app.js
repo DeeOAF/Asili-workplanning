@@ -4,7 +4,7 @@
   var DATA = WP.generateData();
   var sum = WP.sum;
 
-  var S = { role: 'rm', sArea: null, sZone: null, sTa: null, sDa: null, at: null, showWk: false, tab: 'home', region: 'mkc', day: 2, prio: null, zone: null, ta: null, open: {}, prios: {}, uid: 10, wk: 1, acc: {}, accRole: 'zs', accArea: null, accEdit: null, accErr: {}, tu: null, tlevel: 'area', rvArea: null, rvZone: null, wkPrios: {}, wkDprios: {}, wkPub: {}, wkPubSnap: {}, wkExc: {}, fixedHrs: {}, support: {}, done: {}, acts: {}, closed: {}, toast: null, plans: {}, edit: false, editTa: null, whatif: null, level: 'region', err: {} };
+  var S = { role: 'rm', sArea: null, sZone: null, sTa: null, sDa: null, at: null, showWk: false, tab: 'home', region: 'mkc', day: 2, prio: null, zone: null, ta: null, open: {}, prios: {}, uid: 10, wk: 1, acc: {}, accRole: 'zs', accArea: null, accEdit: null, accErr: {}, tu: null, tlevel: 'area', rvArea: null, rvZone: null, wkPrios: {}, wkDprios: {}, wkPub: {}, wkPubSnap: {}, wkExc: {}, fixedHrs: {}, moveMin: {}, support: {}, done: {}, acts: {}, closed: {}, toast: null, plans: {}, edit: false, editTa: null, whatif: null, level: 'region', err: {} };
   S.dprios = {};
   DATA.regions.forEach(function (r) { S.prios[r.id] = WP.defaultPriorities(r.id); S.dprios[r.id] = WP.defaultDukaPriorities(r.id); });
   function dprios(regId) { return S.dprios[regId || S.region]; }
@@ -47,11 +47,11 @@
     if (S.role === 'ta') { var t = sTa(); return { level: 'Territory', name: t.territory, sub: 'TA ' + t.name, id: t.id }; }
     return { level: 'Region', name: reg.name, sub: 'RM ' + reg.rm, id: reg.id };
   }
-  var ROLE_TABS = { rm: ['home', 'priorities', 'team', 'engine', 'overview', 'cascade', 'review', 'trend', 'week', 'data'], ac: ['home', 'priorities', 'team', 'engine', 'cascade', 'review', 'trend', 'week', 'data'], zs: ['home', 'priorities', 'team', 'engine', 'cascade', 'review', 'trend', 'week', 'data'], ta: ['home', 'priorities', 'week', 'review', 'trend', 'data'], da: ['home', 'priorities', 'data'] };
+  var ROLE_TABS = { rm: ['home', 'priorities', 'team', 'engine', 'overview', 'cascade', 'review', 'trend', 'week', 'data'], ac: ['home', 'priorities', 'team', 'engine', 'cascade', 'review', 'trend', 'week', 'data'], zs: ['home', 'priorities', 'team', 'engine', 'cascade', 'review', 'trend', 'week', 'data'], ta: ['home', 'priorities', 'review', 'trend', 'data'], da: ['home', 'priorities', 'data'] };
   var MAIN_TABS = ['home', 'priorities', 'team'];
   var TAB_GROUPS = [['Plan', ['overview', 'priorities', 'accept']], ['Track', ['cascade', 'review', 'trend']], ['Act', ['team', 'week']], ['Reference', ['data']]];
   function tabLabel(id) {
-    return { home: S.role === 'ta' || S.role === 'da' ? 'My week' : 'Home', priorities: 'Priorities', team: S.role === 'zs' ? 'Plans to approve' : 'Plans in my zones',
+    return { home: S.role === 'ta' || S.role === 'da' ? 'My week' : 'Home', priorities: 'Priorities', team: S.role === 'zs' ? 'Flags to resolve' : 'Flags',
       engine: 'The engine at work', overview: 'All regions', cascade: 'Detailed table', review: 'Scorecards', trend: 'Week on week', week: S.role === 'ta' ? 'Change my plan' : 'A territory’s full plan', data: 'How it works' }[id] || id;
   }
   var PICON = {
@@ -143,9 +143,11 @@
   var cache = {};
   /* S04: hours per TA this week already taken by fixed duties (training, meetings, travel) */
   function fixedH(regId) { return +(S.fixedHrs[regId || S.region] || 0); }
+  /* admin setting: minutes of movement counted for each place a TA visits in a day */
+  function moveMin(regId) { var v = S.moveMin[regId || S.region]; return v == null ? 30 : +v; }
   function comp(regId) {
-    var zw = zoneWeights(regId), dzw = zoneWeights(regId, 'duka'), key = regId + '|' + S.day + '|' + JSON.stringify(S.prios[regId]) + '|' + JSON.stringify(S.dprios[regId]) + '|' + JSON.stringify(zw) + '|' + JSON.stringify(dzw) + '|' + fixedH(regId);
-    if (!cache[key]) { var k = Object.keys(cache); if (k.length > 40) cache = {}; cache[key] = WP.computeRegion(DATA.byId[regId], S.prios[regId], S.day, { zoneWeights: zw, duka: S.dprios[regId], dukaZoneWeights: dzw, fixedHours: fixedH(regId) }); }
+    var zw = zoneWeights(regId), dzw = zoneWeights(regId, 'duka'), key = regId + '|' + S.day + '|' + JSON.stringify(S.prios[regId]) + '|' + JSON.stringify(S.dprios[regId]) + '|' + JSON.stringify(zw) + '|' + JSON.stringify(dzw) + '|' + fixedH(regId) + '|' + moveMin(regId);
+    if (!cache[key]) { var k = Object.keys(cache); if (k.length > 40) cache = {}; cache[key] = WP.computeRegion(DATA.byId[regId], S.prios[regId], S.day, { zoneWeights: zw, duka: S.dprios[regId], dukaZoneWeights: dzw, fixedHours: fixedH(regId), travelH: moveMin(regId) / 60 }); }
     return cache[key];
   }
 
@@ -166,6 +168,7 @@
     var k = M[p.metric].kind;
     if (k === 'season') return p.target + '% of the season target by ' + dl(p);
     if (k === 'rate') return p.target + '% repaid by ' + dl(p);
+    if (k === 'rule') return (p.target >= 100 ? 'every' : p.target + '% of') + ' group not contacted for ' + (p.days || 30) + ' days or more, by ' + dl(p);
     return (M[p.metric].unit === 'KES' ? 'KES ' + Number(p.target).toLocaleString('en-GB') : p.target + ' ' + M[p.metric].unit) + ' each by ' + dl(p);
   }
   function readAs(p) { return WP.PILLARS[WP.pillarOfP(p)].label + ' pillar · ' + WP.KIND_LABEL[M[p.metric].kind] + ' · ' + M[p.metric].label + ' · ' + targetText(p) + (p.norm ? ' · norm ' + p.norm + ' a day' : ''); }
@@ -328,7 +331,7 @@
     Object.keys(M).forEach(function (k) { h += '<option value="' + k + '"' + (k === p.metric ? ' selected' : '') + '>' + esc(M[k].label) + '</option>'; });
     h += '</select></label><span class="kind">' + WP.KIND_LABEL[kind] + '</span></div>' +
       '<label class="field"><span>What the RM writes</span><textarea rows="2" id="x' + i + '" data-f="text" data-i="' + i + '">' + esc(p.text) + '</textarea></label>' +
-      '<div class="row"><label class="field"><span>' + (kind === 'count' ? 'Number each' : '% target') + '</span><input type="number" id="g' + i + '" min="0" step="1" data-f="target" data-i="' + i + '" value="' + p.target + '"></label>' +
+      '<div class="row">' + (kind === 'rule' ? '<label class="field"><span>Days without contact</span><input type="number" id="dy' + i + '" min="1" step="1" data-f="days" data-i="' + i + '" value="' + (p.days || 30) + '"></label>' : '') + '<label class="field"><span>' + (kind === 'count' ? 'Number each' : kind === 'rule' ? '% of flagged groups' : '% target') + '</span><input type="number" id="g' + i + '" min="0" step="1" data-f="target" data-i="' + i + '" value="' + p.target + '"></label>' +
       '<label class="field"><span>Deadline</span><select id="d' + i + '" data-f="deadline" data-i="' + i + '">';
     [0, 1, 2, 3, 4, 5].forEach(function (d) { h += '<option value="' + d + '"' + (d === p.deadline ? ' selected' : '') + '>' + DAYS[d] + '</option>'; });
     h += '</select></label>';
@@ -340,7 +343,7 @@
   }
 
   function panelHTML() {
-    var reg = region(), l = prios(), wc = WP.weekCheck(reg, l, fixedH()), nc = WP.normCheck(reg, l);
+    var reg = region(), l = prios(), wc = WP.weekCheck(reg, l, fixedH(), moveMin() / 60), nc = WP.normCheck(reg, l);
     var total = sum(l, function (p) { return p.weight; });
     var h = '<div class="wc">';
     wc.items.forEach(function (it, i) {
@@ -382,7 +385,7 @@
     if (dl.length && dtot !== 100) block.push('Duka weights total ' + dtot + '%. They must total 100.');
     var nopil = l.concat(dl).filter(function (p) { return !p.pillar || !WP.PILLARS[p.pillar]; }).length;
     if (nopil) block.push(nopil + ' priorit' + (nopil === 1 ? 'y has' : 'ies have') + ' no pillar.');
-    var wc = WP.weekCheck(region(), l, fixedH());
+    var wc = WP.weekCheck(region(), l, fixedH(), moveMin() / 60);
     if (wc.totalNeed > wc.hours + 0.05) needExc.push('The TA priorities need ' + wc.totalNeed.toFixed(1) + ' h against ' + fmtH(wc.hours) + ' h available: ' + (wc.totalNeed - wc.hours).toFixed(1) + ' h short. Reweighting cannot create that time.');
     WP.normCheck(region(), l).forEach(function (n) { if (n.ratio > 1.5 || n.ratio < 0.67) needExc.push('The daily norm for “' + pById(n.pid).title + '” (' + n.implied + ' a week) contradicts the target (about ' + n.needUnits.toFixed(1) + ' per TA).'); });
     return { block: block, needExc: needExc };
@@ -409,7 +412,7 @@
     var ro = S.wk === 0 || S.role !== 'rm', pub = !!S.wkPub[wkKey()];
     var banner = S.wk === 1 ? '' : S.wk === 0 ? '<div class="banner active" style="margin-top:12px"><div class="bhead"><span class="chip c-done">Closed</span><span class="sub">Published and closed. Read only.</span></div></div>' :
       '<div id="pubBanner">' + pubBannerHTML() + '</div>';
-    if (S.role !== 'rm') banner = '<div class="banner active" style="margin-top:12px"><div class="bhead"><span class="chip c-on">Set by the RM</span><span class="sub">' + (S.role === 'ta' ? 'Read only for you. Your plan is on My week, where you can accept it or change it for your ZS to approve.' : S.role === 'da' ? 'Read only for you. Your duka plan is on My week.' : 'Read only for you. Accept them or change the time split for your ' + (S.role === 'ac' ? 'area' : 'zone') + ' above.') + '</span></div>' + (S.role === 'ta' || S.role === 'da' ? '<div class="bact"><button class="btn small solid" data-tab="home">My week</button></div>' : '') + '</div>';
+    if (S.role !== 'rm') banner = '<div class="banner active" style="margin-top:12px"><div class="bhead"><span class="chip c-on">Set by the RM</span><span class="sub">' + (S.role === 'ta' ? 'Read only for you. Your plan is on My week: mark each task done, or flag it if it cannot be done.' : S.role === 'da' ? 'Read only for you. Your duka plan is on My week.' : 'Read only for you. Accept them or change the time split for your ' + (S.role === 'ac' ? 'area' : 'zone') + ' above.') + '</span></div>' + (S.role === 'ta' || S.role === 'da' ? '<div class="bact"><button class="btn small solid" data-tab="home">My week</button></div>' : '') + '</div>';
     var h = '<div class="top-row"><h2 style="font-size:20px">Priorities set by ' + esc(reg.rm) + ' for the week of ' + WEEKS[S.wk][0] + ' 2026</h2>' + banner + fixedHrsHTML() +
       '<p class="sub" style="margin-top:4px">' + (S.role === 'rm' ? 'Change a target, deadline or weight. Everything else recalculates. In the full tool the RM types the sentence and the structure below is read from it; here you set the numbers.' : 'These are the priorities your RM published. Each has a pillar, a target, a deadline and a weight. The right-hand column says what is asked of each level.') + '</p></div>' +
       '<fieldset' + (ro ? ' disabled' : '') + ' style="border:0;padding:0;margin:0;min-width:0"><div class="split sec"><div style="display:flex;flex-direction:column;gap:14px" id="editors">';
@@ -1402,10 +1405,25 @@
     var sofar = (a.gain > a.need ? 'Done so far: ' + amt(p.metric, a.gain) + ', more than the ' + amt(p.metric, a.need) + ' needed in total.' : 'Done so far: ' + amt(p.metric, a.gain) + ' of ' + amt(p.metric, a.need) + '.') +
       (left <= 0.5 ? ' Nothing more is needed.' : rows.length === 1 ? ' Still to do' + by + ': ' + amt(p.metric, left) + '.' : ' Still owed' + by + ' by those behind: ' + amt(p.metric, left) + '.');
     return '<li class="pl">' + pIcon(p) + '<div class="pl-b"><span class="pl-p">' + esc(WP.PILLARS[WP.pillarOfP(p)].label) + '</span><div class="pl-t"><b>' + esc(p.title) + '</b><span class="pl-w">' + p.weight + '%</span></div>' +
-      '<p class="pl-s">' + sofar + who + '</p>' + (S.role !== 'rm' && p.aud[S.role.toUpperCase()] ? '<p class="pl-s pl-you"><b>Your part:</b> ' + esc(p.aud[S.role.toUpperCase()]) + '</p>' : '') +
+      '<p class="pl-s">' + sofar + who + '</p>' + (M[p.metric].kind === 'rule' ? ruleDetail(u, p, rows) : '') + (S.role !== 'rm' && p.aud[S.role.toUpperCase()] ? '<p class="pl-s pl-you"><b>Your part:</b> ' + esc(p.aud[S.role.toUpperCase()]) + '</p>' : '') +
       '<div class="pl-bar"><i class="' + fcls(st) + '" style="width:' + Math.min(100, v) + '%"></i></div>' +
       '<details><summary>How is this worked out?</summary><p>' + esc(p.text) + '</p><p>Target: ' + esc(targetText(p)) + '. Weight ' + p.weight + '% of the ' + (isDA(p) ? 'duka' : 'TA') + ' set.</p>' +
       '<p>By ' + DAYS_LONG[S.day] + ' about ' + amt(p.metric, a.expected) + ' should be done to keep pace for the deadline. ' + (rows.length > 1 ? 'The number (' + Math.round(v) + ') is the average of each person’s score, where each person counts at most 100: someone far ahead cannot cover for someone behind. That is why the totals can look met while the score is below 100.' : 'The number (' + Math.round(v) + ') is how much of that is done, out of 100.') + '</p><p><b>Behind</b> means below today’s pace line for the deadline, not below the final target.</p></details>' + (WP.pillarOfP(p) === 'enrolment' ? farmLink('Plan with farmers in the Farm Planner') : '') + '</div><div class="pl-r"><span class="pl-n num">' + Math.round(v) + '</span>' + stateLine(v) + '</div></li>';
+  }
+  /* a rule priority shows the records it flagged: the groups themselves for a territory, where they are for a unit */
+  function ruleDetail(u, p, rows) {
+    var d = S.day;
+    if (rows.length === 1) {
+      var c = rows[0].calcs[p.id], fl = c.flagged || [];
+      if (!fl.length) return '<p class="pl-s">No group matches the rule: every group was contacted in the last ' + c.days + ' days.</p>';
+      return '<details class="rulelist"><summary>' + fl.length + ' groups flagged: no contact for ' + c.days + ' days or more</summary><ul>' + fl.map(function (g) {
+        var hit = g.contactDay >= 0 && g.contactDay <= d;
+        return '<li class="' + (hit ? 'hit' : '') + '"><b>' + esc(g.name) + '</b> <span class="muted">' + esc(g.village) + ' · ' + g.members + ' members · ' + g.lastContact + ' days</span> <span class="chip ' + (hit ? 'c-done' : 'c-none') + '">' + (hit ? 'Reached ' + DAYS[g.contactDay] : 'To reach') + '</span></li>';
+      }).join('') + '</ul></details>';
+    }
+    var left = rows.map(function (r) { var c = r.calcs[p.id]; return { r: r, n: Math.max(0, c.need - c.gain), f: (c.flagged || []).length }; }).sort(function (a, b) { return b.n - a.n; });
+    var tot = sum(left, function (x) { return x.f; }), open = sum(left, function (x) { return x.n; });
+    return '<p class="pl-s">' + tot + ' groups flagged across ' + rows.length + ' territories; ' + Math.round(open) + ' still to reach. Longest lists: ' + left.slice(0, 3).map(function (x) { return esc(x.r.ta.territory) + ' (' + esc(x.r.ta.name) + ', ' + Math.round(x.n) + ')'; }).join(', ') + '.</p>';
   }
   function prioList(u) {
     var set0 = u.role === 'DA' ? dprios() : prios();
@@ -1454,10 +1472,22 @@
     }
     return live ? h + '</section>' : '';
   }
+  function flagZones() { return S.role === 'zs' ? [sZone()] : S.role === 'ac' ? sArea().zones : allZones(region()); }
+  function openFlags() { var ids = flagZones().map(function (z) { return z.id; }); return Object.keys(S.support).map(function (k) { return S.support[k]; }).filter(function (x) { return x.status === 'open' && x.region === S.region && ids.indexOf(x.zoneId) >= 0; }); }
+  /* flags replace plan approval: TAs and DAs mark actions done or flag them with a reason; the ZS resolves them */
+  function viewFlags() {
+    var zs = flagZones(), open = openFlags();
+    var h = '<p class="sub sec">' + (open.length ? open.length + ' open flag' + (open.length === 1 ? '' : 's') + '. ' : 'No open flags. ') + 'TAs and Duka Assistants flag an action they cannot do as planned, with the reason. A flag stays open until ' + (S.role === 'zs' ? 'you resolve it' : 'the ZS resolves it') + ' with a note.</p>';
+    if (zs.length > 1 && open.length) {
+      var by = zs.map(function (z) { return { z: z, n: open.filter(function (x) { return x.zoneId === z.id; }).length }; }).filter(function (x) { return x.n; }).sort(function (a, b) { return b.n - a.n; });
+      h += '<p class="sub">Most open flags: ' + by.slice(0, 5).map(function (x) { return esc(x.z.name) + ' (' + x.n + ')'; }).join(', ') + '.</p>';
+    }
+    return h + (supportHTML(zs, 'Flags') || '<p class="empty sec">Nothing has been flagged yet.</p>');
+  }
   function waitingHTML() {
     if (S.role === 'ta' || S.role === 'da') return '';
-    var np = S.role === 'zs' ? pendingIn(S.region, sZone().id).length : pendingIn(S.region).length, na = waitingAcc().length, out = [];
-    if (np) out.push('<button class="btn solid" data-tab="team">' + np + (np === 1 ? ' plan' : ' plans') + ' to approve</button>');
+    var np = openFlags().length, na = waitingAcc().length, out = [];
+    if (np) out.push('<button class="btn solid" data-tab="team">' + np + (np === 1 ? ' open flag' : ' open flags') + '</button>');
     if (na) out.push('<button class="btn solid" data-tab="priorities">' + na + (na === 1 ? ' weight change' : ' weight changes') + ' to approve</button>');
     return out.length ? '<div class="waiting"><b>Waiting for you</b>' + out.join('') + '</div>' : '';
   }
@@ -1490,7 +1520,7 @@
   function openSupportFor(key) { var o = null; Object.keys(S.support).forEach(function (id) { var x = S.support[id]; if (x.task === key) o = x; }); return o; }
   function taskCard(person, di, b, n, mine) {
     var key = taskKey(person.id, di, b, n), done = !!S.done[key], sup = openSupportFor(key), formOpen = S.supForm === key;
-    var st = done ? ['Done', 'c-done'] : sup && sup.status === 'open' ? ['Needs support', 'c-behind'] : sup ? ['Support resolved', 'c-on'] : ['To do', 'c-none'];
+    var st = done ? ['Done', 'c-done'] : sup && sup.status === 'open' ? ['Flagged', 'c-behind'] : sup ? ['Flag resolved', 'c-on'] : ['To do', 'c-none'];
     var p = b.pid !== 'ageing' && b.pid !== 'travel' ? pById(b.pid, setOf(person.id)) : null;
     var h = '<li class="task' + (done ? ' is-done' : '') + '"><span class="task-n num">' + (n + 1) + '</span><div class="task-b">' +
       '<div class="task-h">' + (p ? pIcon(p) : '') + '<div><span class="pl-p">' + esc(b.title) + ' · ' + b.part + '</span><b class="task-t">' + esc(b.text) + '</b></div><span class="chip ' + st[1] + '">' + st[0] + '</span></div>' +
@@ -1500,10 +1530,10 @@
       (sup.updates.length ? ' Latest: ' + esc(sup.updates[sup.updates.length - 1]) : '') + (sup.resolution ? ' Resolution: ' + esc(sup.resolution) : '') + '</p>';
     if (mine) {
       h += '<div class="task-a">' + (done ? '<button class="btn small" data-act="taskUndo" data-k="' + esc(key) + '">Undo done</button>' : '<button class="btn solid small" data-act="taskDone" data-k="' + esc(key) + '">Mark done</button>') +
-        (!sup || sup.status !== 'open' ? '<button class="btn small" data-act="supOpen" data-k="' + esc(key) + '">Needs support</button>' : '') +
+        (!sup || sup.status !== 'open' ? '<button class="btn small" data-act="supOpen" data-k="' + esc(key) + '">Flag it</button>' : '') +
         (p && WP.pillarOfP(p) === 'enrolment' ? farmLinkCtx('Farm Planner for this visit', person, b) : '') +
         (VISIT_METRICS.indexOf(b.metric) >= 0 || b.pid === 'ageing' ? (WORKFLOWS.visitReport ? '<a class="btn small" target="_blank" rel="noopener" href="' + WORKFLOWS.visitReport + '">Visit report</a>' : '') + (WORKFLOWS.transport ? '<a class="btn small" target="_blank" rel="noopener" href="' + WORKFLOWS.transport + '">Transport</a>' : '') : '') + '</div>';
-      if (formOpen) h += '<div class="supform"><label class="field"><span>What is blocking this task?</span><select id="supReason"><option>Stockout</option><option>Transport</option><option>Farmer or group not available</option><option>Weather or road</option><option>Other</option></select></label>' +
+      if (formOpen) h += '<div class="supform"><label class="field"><span>Why can it not be done as planned?</span><select id="supReason"><option>Farmer or group not available</option><option>Group dissolved or merged</option><option>Already done</option><option>Transport</option><option>Stockout</option><option>Weather or road</option><option>Wrong data</option><option>Other</option></select></label>' +
         '<label class="field grow"><span>Note for ' + esc(DATA.byId[person.zoneId].zs) + '</span><input type="text" id="supNote" placeholder="For example: no NPK at the duka until Friday"></label><div class="task-a"><button class="btn solid small" data-act="supSend" data-k="' + esc(key) + '">Send to your ZS</button><button class="btn small" data-act="supCancel">Cancel</button></div></div>';
     }
     return h + '</div></li>';
@@ -1530,7 +1560,7 @@
     var ids = zones.map(function (z) { return z.id; }), items = Object.keys(S.support).map(function (k) { return S.support[k]; }).filter(function (x) { return ids.indexOf(x.zoneId) >= 0 && x.region === S.region; });
     var open = items.filter(function (x) { return x.status === 'open'; });
     if (!items.length) return '';
-    var h = '<section class="sec">' + secHead('check', title || 'Support requests', open.length + ' open. They stay open until someone resolves them, even after a plan is approved.', open.length) + '<ul class="clist">';
+    var h = '<section class="sec">' + secHead('check', title || 'Flags', open.length + ' open. A flag stays open until the ZS resolves it with a note.', open.length) + '<ul class="clist">';
     items.sort(function (a, b) { return (a.status === 'open' ? 0 : 1) - (b.status === 'open' ? 0 : 1); }).forEach(function (x) {
       var who = DATA.byId[x.personId];
       h += '<li class="crow static supitem"><div class="cr-n" style="width:100%"><b>' + esc(who.name) + ' · ' + esc(x.title) + '</b><small>' + esc(x.taskText) + '</small>' +
@@ -1673,14 +1703,13 @@
     S.ta = t.id; S.zone = t.zoneId;
     var r = comp(S.region).byTA[t.id], pl = peekPlan(t.id), days = pl ? effDays(pl, r) : r.plan.days, mine = S.role === 'ta';
     var h = unitCard(t) + changeSummaryHTML(t.id) + todayHTML(t, days, mine, pl) + prioList(t) + (prios().some(function (p) { return WP.pillarOfP(p) === 'enrolment'; }) ? farmCard(mine ? 'Use it on enrolment visits: map the farmer’s field, protect household maize first, then show what the rest of the land could earn. It works on a phone, in the field.' : 'TAs use it on enrolment visits to map a farmer’s field, protect household maize and show what the rest of the land could earn.') : '');
-    h += '<section class="sec">' + secHead('calendar', (mine ? 'Your plan' : 'The plan') + ' for the rest of the week', '') + '<div class="planhd">' + planChip(t.id) +
-      (mine ? (!pl || pl.status === 'proposed' ? ' <button class="btn solid" data-act="accept">Accept this plan</button>' : '') + ' <button class="btn" data-tab="week">Change the plan</button>' : ' <button class="btn" data-tab="week">Open the full plan</button>') + '</div>' + dayBlocks(days) + '</section>';
+    h += '<section class="sec">' + secHead('calendar', (mine ? 'Your plan' : 'The plan') + ' for the rest of the week', mine ? 'Worked out from the priorities and your groups’ data. Mark each task done on the day, or flag it if it cannot be done.' : '') + dayBlocks(days) + '</section>';
     return h;
   }
   function daHome(o) {
     S.ta = o.id; S.zone = o.zoneId;
     var r = comp(S.region).byDA[o.id], dpl = peekPlan(o.id), h = unitCard(o) + changeSummaryHTML(o.id) + todayHTML(o, dpl ? effDays(dpl, r) : r.plan.days, S.role === 'da', dpl) + prioList(o);
-    h += S.role === 'da' ? planSection(r, dprios()) : '<section class="sec">' + secHead('calendar', 'The plan for the rest of the week', '') + '<div class="planhd">' + planChip(o.id) + '</div>' + dayBlocks(effDays(peekPlan(o.id) || {}, r)) + '</section>';
+    h += '<section class="sec">' + secHead('calendar', (S.role === 'da' ? 'Your plan' : 'The plan') + ' for the rest of the week', '') + dayBlocks(effDays(peekPlan(o.id) || {}, r)) + '</section>';
     h += '<section class="sec">' + secHead('shop', S.role === 'da' ? 'Your dukas' : 'Dukas', '', o.dukas.length) + '<ul class="clist">' + o.dukas.map(function (d) { return '<li class="crow static"><span class="cr-n"><b>' + esc(d.name) + '</b><small>' + esc(d.village) + '</small></span></li>'; }).join('') + '</ul></section>';
     return h;
   }
@@ -1732,8 +1761,10 @@
   }
   function fixedHrsHTML() {
     if (S.role !== 'rm' || S.wk === 0) return '';
-    return '<div class="panel sec fixedh"><label class="field" style="flex-direction:row;align-items:center;gap:12px;flex-wrap:wrap"><span style="text-transform:none;letter-spacing:0;font-size:15px;color:var(--ink)"><b>Fixed duties this week</b>: hours per TA already taken by training, meetings or travel</span>' +
-      '<input type="number" id="fixedHrsIn" min="0" max="30" step="1" value="' + fixedH() + '" style="width:90px"> <span class="sub">of ' + WP.WEEK_HOURS + ' h. Plans share out only what is left: ' + fmtH(WP.WEEK_HOURS - fixedH()) + ' h.</span></label></div>';
+    return '<div class="panel sec fixedh"><label class="field" style="flex-direction:row;align-items:center;gap:12px;flex-wrap:wrap"><span style="text-transform:none;letter-spacing:0;font-size:15px;color:var(--ink)"><b>Fixed duties this week</b>: hours per TA already taken by training or meetings</span>' +
+      '<input type="number" id="fixedHrsIn" min="0" max="30" step="1" value="' + fixedH() + '" style="width:90px"> <span class="sub">of ' + WP.WEEK_HOURS + ' h. Plans share out only what is left: ' + fmtH(WP.WEEK_HOURS - fixedH()) + ' h.</span></label>' +
+      '<label class="field" style="flex-direction:row;align-items:center;gap:12px;flex-wrap:wrap;margin-top:10px"><span style="text-transform:none;letter-spacing:0;font-size:15px;color:var(--ink)"><span class="chip c-none">Admin setting</span> <b>Movement time</b>: minutes counted for getting to each place a TA visits in a day</span>' +
+      '<input type="number" id="moveMinIn" min="0" max="120" step="5" value="' + moveMin() + '" style="width:90px"> <span class="sub">minutes per place. It comes off the day before the weights share out the rest.</span></label></div>';
   }
   function planWeekHTML() {
     var k = wkKey(), from = prevSets(S.wk), pub = !!S.wkPub[k];
@@ -1784,8 +1815,8 @@
       var diff = 100 - sum(l2, function (p) { return p.weight; }); l2[i === 0 ? 1 % l2.length : 0].weight += diff;
     }
     if (e.t != null) l2[i].target = e.t;
-    var key = 'eng|' + S.region + '|' + S.day + '|' + JSON.stringify(l2) + '|' + fixedH();
-    if (!cache[key]) cache[key] = WP.computeRegion(DATA.byId[S.region], l2, S.day, { zoneWeights: zoneWeights(S.region), duka: S.dprios[S.region], dukaZoneWeights: zoneWeights(S.region, 'duka'), fixedHours: fixedH() });
+    var key = 'eng|' + S.region + '|' + S.day + '|' + JSON.stringify(l2) + '|' + fixedH() + '|' + moveMin();
+    if (!cache[key]) cache[key] = WP.computeRegion(DATA.byId[S.region], l2, S.day, { zoneWeights: zoneWeights(S.region), duka: S.dprios[S.region], dukaZoneWeights: zoneWeights(S.region, 'duka'), fixedHours: fixedH(), travelH: moveMin() / 60 });
     return { res: cache[key], l: l2, sim: true };
   }
   function engAvg(rows, pid) { return rows.length ? sum(rows, function (r) { return r.calcs[pid].paceProg; }) / rows.length * 100 : 0; }
@@ -1880,7 +1911,7 @@
 
 
 
-  var VIEWS = { engine: viewEngine, home: viewHome, overview: viewOverview, priorities: viewPrioMerged, cascade: viewCascade, review: viewReview, trend: viewTrend, accept: viewAccept, team: viewTeam, week: viewWeek, data: function () { return viewData() + resetHTML(); } };
+  var VIEWS = { engine: viewEngine, team: viewFlags, home: viewHome, overview: viewOverview, priorities: viewPrioMerged, cascade: viewCascade, review: viewReview, trend: viewTrend, accept: viewAccept, teamOld: viewTeam, week: viewWeek, data: function () { return viewData() + resetHTML(); } };
 
 
   /* ---------- saving: shared state in the page's database (on claude.ai only) ----------
@@ -1890,7 +1921,7 @@
   function ents(o) { return Object.keys(o || {}).map(function (k) { return { k: k, v: o[k] }; }); }
   function unents(l) { var o = {}; (l || []).forEach(function (e) { o[e.k] = e.v; }); return o; }
   function docData(path) {
-    if (path === 'wp/plan') return { v: 1, prios: ents(S.prios), dprios: ents(S.dprios), wkPrios: ents(S.wkPrios), wkDprios: ents(S.wkDprios), wkPub: ents(S.wkPub), wkPubSnap: ents(S.wkPubSnap), wkExc: ents(S.wkExc), fixedHrs: ents(S.fixedHrs), acc: ents(S.acc), support: ents(S.support), done: ents(S.done), acts: ents(S.acts), closed: ents(S.closed) };
+    if (path === 'wp/plan') return { v: 1, prios: ents(S.prios), dprios: ents(S.dprios), wkPrios: ents(S.wkPrios), wkDprios: ents(S.wkDprios), wkPub: ents(S.wkPub), wkPubSnap: ents(S.wkPubSnap), wkExc: ents(S.wkExc), fixedHrs: ents(S.fixedHrs), moveMin: ents(S.moveMin), acc: ents(S.acc), support: ents(S.support), done: ents(S.done), acts: ents(S.acts), closed: ents(S.closed) };
     var out = [];
     Object.keys(S.plans).forEach(function (k) { var pl = S.plans[k]; if (pl.status === 'proposed' && !pl.days && !pl.log.length) return; var c = copyOf(pl); delete c.snap; out.push({ k: k, v: c }); });
     return { v: 1, plans: out };
@@ -1899,7 +1930,7 @@
     if (path === 'wp/plan') {
       var pr = unents(d.prios), dp = unents(d.dprios);
       Object.keys(pr).forEach(function (r) { S.prios[r] = pr[r]; }); Object.keys(dp).forEach(function (r) { S.dprios[r] = dp[r]; });
-      S.wkPrios = unents(d.wkPrios); S.wkDprios = unents(d.wkDprios); S.wkPub = unents(d.wkPub); S.wkPubSnap = unents(d.wkPubSnap); S.wkExc = unents(d.wkExc); S.fixedHrs = unents(d.fixedHrs); S.acc = unents(d.acc);
+      S.wkPrios = unents(d.wkPrios); S.wkDprios = unents(d.wkDprios); S.wkPub = unents(d.wkPub); S.wkPubSnap = unents(d.wkPubSnap); S.wkExc = unents(d.wkExc); S.fixedHrs = unents(d.fixedHrs); S.moveMin = unents(d.moveMin); S.acc = unents(d.acc);
       S.support = unents(d.support); S.done = unents(d.done); S.acts = unents(d.acts); S.closed = unents(d.closed);
     } else S.plans = unents(d.plans);
   }
@@ -1957,11 +1988,11 @@
   }
 
   function tabsHTML() {
-    var allowed = ROLE_TABS[S.role], np = S.role === 'zs' ? pendingIn(S.region, sZone().id).length : pendingIn(S.region).length, na = waitingAcc().length, h = '<div class="tgb">';
+    var allowed = ROLE_TABS[S.role], np = S.role === 'ta' || S.role === 'da' ? 0 : openFlags().length, na = waitingAcc().length, h = '<div class="tgb">';
     MAIN_TABS.forEach(function (t) {
       if (allowed.indexOf(t) < 0) return;
       var n = t === 'team' ? np : t === 'priorities' ? na : 0;
-      h += '<button data-tab="' + t + '" aria-selected="' + (t === S.tab) + '"><span class="tab-ic">' + uic(t === 'home' ? (S.role === 'ta' || S.role === 'da' ? 'calendar' : 'home') : t === 'priorities' ? 'target' : 'check') + '</span><span class="tl-long">' + esc(tabLabel(t)) + '</span><span class="tl-short" aria-hidden="true">' + esc(t === 'team' ? 'Plans' : tabLabel(t)) + '</span>' + (n ? ' <span class="badge" aria-label="' + n + ' waiting">' + n + '</span>' : '') + '</button>';
+      h += '<button data-tab="' + t + '" aria-selected="' + (t === S.tab) + '"><span class="tab-ic">' + uic(t === 'home' ? (S.role === 'ta' || S.role === 'da' ? 'calendar' : 'home') : t === 'priorities' ? 'target' : 'check') + '</span><span class="tl-long">' + esc(tabLabel(t)) + '</span><span class="tl-short" aria-hidden="true">' + esc(t === 'team' ? 'Flags' : tabLabel(t)) + '</span>' + (n ? ' <span class="badge" aria-label="' + n + ' waiting">' + n + '</span>' : '') + '</button>';
     });
     var more = allowed.filter(function (t) { return MAIN_TABS.indexOf(t) < 0; });
     if (more.length) {
@@ -2000,7 +2031,7 @@
 
   var VHEAD = { engine: ['chart', 'Track', 'One priority, followed from each TA’s numbers to their week’s plan and up to the region. All figures are made up.'],
     priorities: ['target', 'Plan', 'Set the week’s priorities, accept them or adjust the weights.'],
-    team: ['check', 'Act', 'Plans sent for approval, and how each territory and Duka Assistant stands.'],
+    team: ['check', 'Act', 'Actions your TAs and Duka Assistants say they cannot do as planned, with their reasons.'],
     overview: ['globe', 'More', 'Every region side by side, with what each RM set.'],
     cascade: ['table', 'More', 'The full table, from region down to each territory.'],
     review: ['chart', 'More', 'A card per priority, with the score day by day.'],
@@ -2056,7 +2087,7 @@
   }
   function setTab(t) { leaveEdit(); S.tab = t; render(); window.scrollTo(0, 0); }
 
-  function defaultTarget(k) { return { trees: 12, aggr: 35, clients: 8, groups: 8, scoped: 70, repaid: 66, hvc: 20, training: 3, glcalls: 10, duka: 10, dsales: 150000, tms: 18, invvar: 5, expiry: 6 }[k]; }
+  function defaultTarget(k) { return { trees: 12, aggr: 35, contact: 100, clients: 8, groups: 8, scoped: 70, repaid: 66, hvc: 20, training: 3, glcalls: 10, duka: 10, dsales: 150000, tms: 18, invvar: 5, expiry: 6 }[k]; }
 
   function onClick(e) {
     var b = e.target.closest('button'); if (!b) return;
@@ -2245,7 +2276,7 @@
     }
     if (act === 'add') {
       var k = $('addMetric').value; S.uid++;
-      l.push({ id: 'n' + S.uid, metric: k, pillar: WP.pillarOf(k), title: M[k].label, text: 'New priority for the week.', target: defaultTarget(k), deadline: 4, weight: 0, norm: 0, aud: {} });
+      l.push({ id: 'n' + S.uid, metric: k, pillar: WP.pillarOf(k), title: M[k].label, text: 'New priority for the week.', target: defaultTarget(k), deadline: 4, weight: 0, norm: 0, aud: {}, days: M[k].kind === 'rule' ? 30 : undefined });
       return render();
     }
     if (act === 'reset') { S.prios[S.region] = WP.defaultPriorities(S.region); S.prio = null; return render(); }
@@ -2292,6 +2323,7 @@
     }
     if (t.dataset.aw !== undefined) { ACC_SET = t.dataset.set || 'ta'; var unitW = S.accRole === 'ac' ? S.accArea : S.zone, aw = getAcc(unitW); if (aw.draft) { aw.draft[+t.dataset.aw] = Math.max(0, Math.round(Number(t.value) || 0)); } return render(); }
     if (t.id === 'daySel') { leaveEdit(); S.day = +t.value; return render(); }
+    if (t.id === 'moveMinIn') { S.moveMin[S.region] = Math.max(0, Math.min(120, Math.round(+t.value || 0))); return render(); }
     if (t.id === 'fixedHrsIn') { S.fixedHrs[S.region] = Math.max(0, Math.min(30, Math.round(+t.value || 0))); return render(); }
     if (t.id === 'roleSel') {
       leaveEdit(); var cu = curUnit(); S.role = t.value; S.at = null; S.accEdit = null; S.tu = null; S.rvArea = null; S.rvZone = null; S.level = 'region'; S.rlevel = null; S.tlevel = null; S.open = {};
@@ -2316,7 +2348,7 @@
     if (f === 'pillar') { p.pillar = t.value; return render(); }
     if (f === 'metric') {
       if (WP.pillarOfP(p) === WP.pillarOf(p.metric)) p.pillar = WP.pillarOf(t.value);
-      p.metric = t.value; p.target = defaultTarget(t.value); if (M[t.value].kind !== 'season') p.norm = 0;
+      p.metric = t.value; p.target = defaultTarget(t.value); if (M[t.value].kind !== 'season') p.norm = 0; if (M[t.value].kind === 'rule') p.days = p.days || 30;
       if (p.title === 'New priority' || Object.keys(M).some(function (k) { return M[k].label === p.title; })) p.title = M[t.value].label;
       return render();
     }

@@ -982,3 +982,9 @@ body::before { background: var(--bg); }
 @media (max-width: 720px) { .tl-more { display: none; } }
 .eng-tv { background: #6E7B88; }
 .eng-stack i.eng-tv { opacity: .75; }
+.rulelist { margin-top: 6px; }
+.rulelist summary { cursor: pointer; font-weight: 700; color: var(--t-green-dark); }
+.rulelist ul { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.rulelist li { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; font-size: 14px; padding: 4px 0; border-bottom: 1px solid var(--line-2); }
+.rulelist li.hit b { color: var(--ink-3); text-decoration: line-through; }
+.rulelist li .chip { margin-left: auto; }
