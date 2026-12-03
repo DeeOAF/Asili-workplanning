@@ -289,6 +289,15 @@
       data.regions.push(region);
       data.byId[region.id] = region;
     });
+    // Stawi Stations: two per zone. Tree and chick orders and their stages are illustrative, from their own hash streams.
+    data.regions.forEach(function (rg) { rg.areas.forEach(function (ar) { ar.zones.forEach(function (zn) {
+      var hs = hashRng('stawiname|' + zn.id), st = [0, 1].map(function () { return 'Stawi ' + VIL_A[Math.floor(hs() * VIL_A.length)] + VIL_B[Math.floor(hs() * VIL_B.length)]; });
+      zn.stawi = st;
+      zn.tas.forEach(function (t, ti) {
+        var hr3 = hashRng('stawi|' + t.id);
+        t.stawi = st[ti % 2]; t.chickShare = 0.3 + hr3() * 0.35; t.collectF = 0.45 + hr3() * 0.45; t.distF = 0.4 + hr3() * 0.55;
+      });
+    }); }); });
     // Duka Assistants: a separate branch under the zone, two per zone, generated last
     data.das = [];
     var dn = 0;
@@ -509,13 +518,13 @@
         var k = ptr[it.pid] || 0;
         var act = actionFor(row.ta, it.p, units, hours, ptr, row.calcs[it.pid], it, Hrem);
         var dueToday = !it.overdue && di === it.p.deadline;
-        blocks.push({ pid: it.pid, title: it.p.title, metric: it.p.metric, hours: hours, units: units, k: k, text: act.text,
+        blocks.push({ pid: it.pid, title: it.p.title, metric: it.p.metric, hours: hours, units: units, k: k, text: act.text, who: act.who, where: act.where,
           reasons: act.reasons.concat(dueToday ? ['Due today' + (it.p.metric === 'glcalls' && it.p.deadline === 2 ? ' by 11am' : '')] : []),
           part: di === 5 ? 'Morning' : (clock + hours / 2 < 3.5 ? 'Morning' : 'Afternoon'), overdue: it.overdue, due: it.p.deadline });
         clock += hours;
       });
       (ageBlocks[di] || []).forEach(function (g) {
-        blocks.push({ pid: 'ageing', title: 'Ageing check-ins', metric: null, hours: 1, units: null, group: g.name,
+        blocks.push({ pid: 'ageing', title: 'Ageing check-ins', metric: null, hours: 1, units: null, group: g.name, who: [g.name + ' group'], where: g.village,
           text: 'Check in with ' + g.name + ' (' + g.lastContact + ' days since last contact)',
           reasons: ['Ageing rule: time that no priority needs goes to groups left alone for six weeks or more'], part: 'Afternoon', overdue: false });
       });
@@ -564,7 +573,7 @@
     var m = p.metric, reasons = [];
     reasons.push('Weight ' + p.weight + '% gives ' + item.budget.toFixed(1) + ' h of ' + Hrem + ' h left' + (item.gained > 0.05 ? ', which includes ' + item.gained.toFixed(1) + ' h freed because another priority is already met' : '') + (item.topUp > 0.05 ? ', plus ' + item.topUp.toFixed(1) + ' h of spare time' : ''));
     if (item.overdue) reasons.unshift('Deadline passed, so this goes first');
-    var text;
+    var text, who = [], where = '';
     var k = ptr[p.id] || 0;
     if (m === 'clients' || m === 'groups') {
       var list = ranked(ta, 'enrol', function (a, b) { return ((b.lastContact >= AGEING_DAYS) - (a.lastContact >= AGEING_DAYS)) || (b.unenrolled - a.unenrolled); });
@@ -576,11 +585,13 @@
         var n = Math.max(1, Math.round(units));
         text = 'Enrol ' + n + (n === 1 ? ' group' : ' groups') + ' around ' + g1.village + ', last season finishers first';
       }
+      who = m === 'clients' ? [g1.name + ' group', g2.name + ' group'] : [g1.name + ' group']; where = g1.village;
       if (g1.lastContact >= AGEING_DAYS) reasons.push('Ageing rule: ' + g1.name + ' has had no contact for ' + g1.lastContact + ' days');
     } else if (m === 'scoped') {
       var l2 = ranked(ta, 'scope', function (a, b) { return b.members - a.members; });
       var s1 = l2[k % l2.length];
       ptr[p.id] = k + 1;
+      who = ['Group leader, ' + s1.name]; where = s1.village;
       text = 'Scope about ' + Math.max(1, Math.round(units)) + ' GLs, starting with the group leader of ' + s1.name + ' (' + s1.members + ' members)';
     } else if (m === 'repaid') {
       // name enough groups in arrears, largest first, to cover the amount
@@ -588,25 +599,27 @@
       var picks = [], covered = 0, start = k;
       while (l3.length && covered < units && picks.length < l3.length) { var gg = l3[(start + picks.length) % l3.length]; picks.push(gg); covered += gg.arrears; }
       ptr[p.id] = k + Math.max(1, picks.length);
+      who = picks.map(function (g) { return g.name + ' group'; }); where = picks.length ? picks[0].village : '';
       var shown = picks.slice(0, 3).map(function (g) { return g.name + ' (KES ' + g.arrears.toLocaleString('en-US') + ')'; }).join(', ');
       text = 'Collect about KES ' + (Math.round(units / 1000) * 1000).toLocaleString('en-US') + (picks.length ? ' from ' + shown + (picks.length > 3 ? ' and ' + (picks.length - 3) + ' more groups in arrears' : '') : '');
     } else if (m === 'hvc') {
       var v = ta.groups[k % ta.groups.length].village;
-      ptr[p.id] = k + 1;
+      ptr[p.id] = k + 1; who = ['HVC clients in ' + ta.groups[k % ta.groups.length].name]; where = v;
       text = 'Visit ' + Math.max(1, Math.round(units)) + ' HVC clients around ' + v + ', in one loop';
     } else if (m === 'training') {
       var mod = Math.min(4, ta.A0.training + calc.gain + 1 + k);
       ptr[p.id] = k + 1;
+      who = ['You']; where = 'Training app';
       text = 'Training module ' + mod + ' and its assessment (80% to pass)';
     } else if (m === 'trees') {
-      var tg = ta.groups[k % ta.groups.length]; ptr[p.id] = k + 1;
+      var tg = ta.groups[k % ta.groups.length]; ptr[p.id] = k + 1; who = [tg.name + ' group']; where = tg.village;
       text = 'Take ' + Math.max(1, Math.round(units)) + ' tree and poultry orders in ' + tg.name + ' (' + tg.village + ')';
     } else if (m === 'aggr') {
-      var ag = ta.groups[k % ta.groups.length]; ptr[p.id] = k + 1;
+      var ag = ta.groups[k % ta.groups.length]; ptr[p.id] = k + 1; who = [ag.name + ' group']; where = ag.village + ' collection point';
       text = 'Aggregate about ' + Math.max(1, Math.round(units)) + ' bags of produce from ' + ag.name + ' at the collection point';
     } else if (ownedByDA(m)) {
       var dl = ta.dukas && ta.dukas.length ? ta.dukas : ta.groups, d1 = dl[k % dl.length], d2 = dl[(k + 1) % dl.length], n2 = Math.max(1, Math.round(units));
-      ptr[p.id] = k + 1;
+      ptr[p.id] = k + 1; who = m === 'dsales' ? [d1.name, d2.name] : [d1.name]; where = d1.village;
       text = m === 'dsales' ? 'Sell about KES ' + (Math.round(units / 1000) * 1000).toLocaleString('en-US') + ' for cash at ' + d1.name + ' and ' + d2.name + ', seed and fertiliser first'
         : m === 'tms' ? 'Validate ' + n2 + ' inventory ' + (n2 === 1 ? 'transfer' : 'transfers') + ' in TMS for ' + d1.name + ', oldest first'
         : m === 'invvar' ? 'Recount stock at ' + d1.name + ' and resolve ' + n2 + (n2 === 1 ? ' variance' : ' variances') + ', largest first'
@@ -615,10 +628,10 @@
     } else {
       var l4 = ranked(ta, 'calls', function (a, b) { return b.members - a.members; });
       var c1 = l4[k % l4.length];
-      ptr[p.id] = k + 1;
+      ptr[p.id] = k + 1; who = ['Group leaders, from ' + c1.name]; where = 'By phone';
       text = 'Call ' + Math.max(1, Math.round(units)) + ' GLs, starting with ' + c1.name;
     }
-    return { text: text, reasons: reasons };
+    return { text: text, reasons: reasons, who: who, where: where };
   }
 
   /* ---------- compute a whole region ---------- */

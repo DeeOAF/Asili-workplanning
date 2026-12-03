@@ -895,6 +895,37 @@ body::before { background: var(--bg); }
 .vh-ic { background: var(--t-green-dark); box-shadow: 0 0 0 5px var(--t-green-20); }
 .vh-ey { color: var(--t-green-dark); }
 
+/* ---------- Today view (frontline) ---------- */
+.today .tasks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; counter-reset: none; }
+.task { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; }
+.task.is-done { background: var(--surface-2); }
+.task.is-done .task-t { text-decoration: line-through; text-decoration-color: rgba(34,48,45,.35); }
+.task-n { width: 40px; height: 40px; border-radius: 50%; background: var(--t-green); color: #fff; display: grid; place-items: center; font-family: var(--font-head); font-weight: 800; font-size: 18px; }
+.task-b { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.task-h { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: start; }
+.task-h .pico { width: 36px; height: 36px; } .task-h .pico svg { width: 20px; height: 20px; }
+.task-t { display: block; font-family: var(--font-head); font-weight: 700; font-size: 17px; line-height: 1.3; margin-top: 2px; }
+.task-m { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px 16px; margin: 0; padding: 10px 12px; background: var(--surface-2); border-radius: 10px; }
+.task-m dt { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; font-weight: 700; color: var(--ink-3); }
+.task-m dd { margin: 2px 0 0; font-weight: 600; }
+.task-m dd.bad { color: var(--s-crit); }
+.task-a { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.farmbtn { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; color: var(--t-green-dark); }
+.farmbtn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.supform { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; padding: 12px; border: 1px dashed var(--s-behind); border-radius: 12px; }
+.supform select, .supform input { min-height: 40px; }
+.supitem .cr-n p { margin: 0; }
+.changebox ul { margin: 6px 0; padding-left: 20px; }
+@media (max-width: 720px) {
+  .task { grid-template-columns: 32px minmax(0, 1fr); padding: 14px; gap: 10px; }
+  .task-n { width: 30px; height: 30px; font-size: 15px; }
+  .task-h { grid-template-columns: minmax(0, 1fr) auto; } .task-h .pico { display: none; }
+  .task-m { grid-template-columns: 1fr 1fr; }
+}
+.acts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.act { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 14px; background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--t-yellow); border-radius: 16px; padding: 16px 18px; }
+@media (max-width: 720px) { .act { grid-template-columns: 32px minmax(0, 1fr); padding: 14px; gap: 10px; } }
+
 </style>
 <div id="app"></div>
 <script>
@@ -1189,6 +1220,15 @@ body::before { background: var(--bg); }
       data.regions.push(region);
       data.byId[region.id] = region;
     });
+    // Stawi Stations: two per zone. Tree and chick orders and their stages are illustrative, from their own hash streams.
+    data.regions.forEach(function (rg) { rg.areas.forEach(function (ar) { ar.zones.forEach(function (zn) {
+      var hs = hashRng('stawiname|' + zn.id), st = [0, 1].map(function () { return 'Stawi ' + VIL_A[Math.floor(hs() * VIL_A.length)] + VIL_B[Math.floor(hs() * VIL_B.length)]; });
+      zn.stawi = st;
+      zn.tas.forEach(function (t, ti) {
+        var hr3 = hashRng('stawi|' + t.id);
+        t.stawi = st[ti % 2]; t.chickShare = 0.3 + hr3() * 0.35; t.collectF = 0.45 + hr3() * 0.45; t.distF = 0.4 + hr3() * 0.55;
+      });
+    }); }); });
     // Duka Assistants: a separate branch under the zone, two per zone, generated last
     data.das = [];
     var dn = 0;
@@ -1409,13 +1449,13 @@ body::before { background: var(--bg); }
         var k = ptr[it.pid] || 0;
         var act = actionFor(row.ta, it.p, units, hours, ptr, row.calcs[it.pid], it, Hrem);
         var dueToday = !it.overdue && di === it.p.deadline;
-        blocks.push({ pid: it.pid, title: it.p.title, metric: it.p.metric, hours: hours, units: units, k: k, text: act.text,
+        blocks.push({ pid: it.pid, title: it.p.title, metric: it.p.metric, hours: hours, units: units, k: k, text: act.text, who: act.who, where: act.where,
           reasons: act.reasons.concat(dueToday ? ['Due today' + (it.p.metric === 'glcalls' && it.p.deadline === 2 ? ' by 11am' : '')] : []),
           part: di === 5 ? 'Morning' : (clock + hours / 2 < 3.5 ? 'Morning' : 'Afternoon'), overdue: it.overdue, due: it.p.deadline });
         clock += hours;
       });
       (ageBlocks[di] || []).forEach(function (g) {
-        blocks.push({ pid: 'ageing', title: 'Ageing check-ins', metric: null, hours: 1, units: null, group: g.name,
+        blocks.push({ pid: 'ageing', title: 'Ageing check-ins', metric: null, hours: 1, units: null, group: g.name, who: [g.name + ' group'], where: g.village,
           text: 'Check in with ' + g.name + ' (' + g.lastContact + ' days since last contact)',
           reasons: ['Ageing rule: time that no priority needs goes to groups left alone for six weeks or more'], part: 'Afternoon', overdue: false });
       });
@@ -1464,7 +1504,7 @@ body::before { background: var(--bg); }
     var m = p.metric, reasons = [];
     reasons.push('Weight ' + p.weight + '% gives ' + item.budget.toFixed(1) + ' h of ' + Hrem + ' h left' + (item.gained > 0.05 ? ', which includes ' + item.gained.toFixed(1) + ' h freed because another priority is already met' : '') + (item.topUp > 0.05 ? ', plus ' + item.topUp.toFixed(1) + ' h of spare time' : ''));
     if (item.overdue) reasons.unshift('Deadline passed, so this goes first');
-    var text;
+    var text, who = [], where = '';
     var k = ptr[p.id] || 0;
     if (m === 'clients' || m === 'groups') {
       var list = ranked(ta, 'enrol', function (a, b) { return ((b.lastContact >= AGEING_DAYS) - (a.lastContact >= AGEING_DAYS)) || (b.unenrolled - a.unenrolled); });
@@ -1476,11 +1516,13 @@ body::before { background: var(--bg); }
         var n = Math.max(1, Math.round(units));
         text = 'Enrol ' + n + (n === 1 ? ' group' : ' groups') + ' around ' + g1.village + ', last season finishers first';
       }
+      who = m === 'clients' ? [g1.name + ' group', g2.name + ' group'] : [g1.name + ' group']; where = g1.village;
       if (g1.lastContact >= AGEING_DAYS) reasons.push('Ageing rule: ' + g1.name + ' has had no contact for ' + g1.lastContact + ' days');
     } else if (m === 'scoped') {
       var l2 = ranked(ta, 'scope', function (a, b) { return b.members - a.members; });
       var s1 = l2[k % l2.length];
       ptr[p.id] = k + 1;
+      who = ['Group leader, ' + s1.name]; where = s1.village;
       text = 'Scope about ' + Math.max(1, Math.round(units)) + ' GLs, starting with the group leader of ' + s1.name + ' (' + s1.members + ' members)';
     } else if (m === 'repaid') {
       // name enough groups in arrears, largest first, to cover the amount
@@ -1488,25 +1530,27 @@ body::before { background: var(--bg); }
       var picks = [], covered = 0, start = k;
       while (l3.length && covered < units && picks.length < l3.length) { var gg = l3[(start + picks.length) % l3.length]; picks.push(gg); covered += gg.arrears; }
       ptr[p.id] = k + Math.max(1, picks.length);
+      who = picks.map(function (g) { return g.name + ' group'; }); where = picks.length ? picks[0].village : '';
       var shown = picks.slice(0, 3).map(function (g) { return g.name + ' (KES ' + g.arrears.toLocaleString('en-US') + ')'; }).join(', ');
       text = 'Collect about KES ' + (Math.round(units / 1000) * 1000).toLocaleString('en-US') + (picks.length ? ' from ' + shown + (picks.length > 3 ? ' and ' + (picks.length - 3) + ' more groups in arrears' : '') : '');
     } else if (m === 'hvc') {
       var v = ta.groups[k % ta.groups.length].village;
-      ptr[p.id] = k + 1;
+      ptr[p.id] = k + 1; who = ['HVC clients in ' + ta.groups[k % ta.groups.length].name]; where = v;
       text = 'Visit ' + Math.max(1, Math.round(units)) + ' HVC clients around ' + v + ', in one loop';
     } else if (m === 'training') {
       var mod = Math.min(4, ta.A0.training + calc.gain + 1 + k);
       ptr[p.id] = k + 1;
+      who = ['You']; where = 'Training app';
       text = 'Training module ' + mod + ' and its assessment (80% to pass)';
     } else if (m === 'trees') {
-      var tg = ta.groups[k % ta.groups.length]; ptr[p.id] = k + 1;
+      var tg = ta.groups[k % ta.groups.length]; ptr[p.id] = k + 1; who = [tg.name + ' group']; where = tg.village;
       text = 'Take ' + Math.max(1, Math.round(units)) + ' tree and poultry orders in ' + tg.name + ' (' + tg.village + ')';
     } else if (m === 'aggr') {
-      var ag = ta.groups[k % ta.groups.length]; ptr[p.id] = k + 1;
+      var ag = ta.groups[k % ta.groups.length]; ptr[p.id] = k + 1; who = [ag.name + ' group']; where = ag.village + ' collection point';
       text = 'Aggregate about ' + Math.max(1, Math.round(units)) + ' bags of produce from ' + ag.name + ' at the collection point';
     } else if (ownedByDA(m)) {
       var dl = ta.dukas && ta.dukas.length ? ta.dukas : ta.groups, d1 = dl[k % dl.length], d2 = dl[(k + 1) % dl.length], n2 = Math.max(1, Math.round(units));
-      ptr[p.id] = k + 1;
+      ptr[p.id] = k + 1; who = m === 'dsales' ? [d1.name, d2.name] : [d1.name]; where = d1.village;
       text = m === 'dsales' ? 'Sell about KES ' + (Math.round(units / 1000) * 1000).toLocaleString('en-US') + ' for cash at ' + d1.name + ' and ' + d2.name + ', seed and fertiliser first'
         : m === 'tms' ? 'Validate ' + n2 + ' inventory ' + (n2 === 1 ? 'transfer' : 'transfers') + ' in TMS for ' + d1.name + ', oldest first'
         : m === 'invvar' ? 'Recount stock at ' + d1.name + ' and resolve ' + n2 + (n2 === 1 ? ' variance' : ' variances') + ', largest first'
@@ -1515,10 +1559,10 @@ body::before { background: var(--bg); }
     } else {
       var l4 = ranked(ta, 'calls', function (a, b) { return b.members - a.members; });
       var c1 = l4[k % l4.length];
-      ptr[p.id] = k + 1;
+      ptr[p.id] = k + 1; who = ['Group leaders, from ' + c1.name]; where = 'By phone';
       text = 'Call ' + Math.max(1, Math.round(units)) + ' GLs, starting with ' + c1.name;
     }
-    return { text: text, reasons: reasons };
+    return { text: text, reasons: reasons, who: who, where: where };
   }
 
   /* ---------- compute a whole region ---------- */
@@ -3183,7 +3227,7 @@ body::before { background: var(--bg); }
       '<p class="pl-s">' + sofar + who + '</p>' +
       '<div class="pl-bar"><i class="' + fcls(st) + '" style="width:' + Math.min(100, v) + '%"></i></div>' +
       '<details><summary>How is this worked out?</summary><p>' + esc(p.text) + '</p><p>Target: ' + esc(targetText(p)) + '. Weight ' + p.weight + '% of the ' + (isDA(p) ? 'duka' : 'TA') + ' set.</p>' +
-      '<p>By ' + DAYS_LONG[S.day] + ' about ' + amt(p.metric, a.expected) + ' should be done to keep pace for the deadline. The number (' + Math.round(v) + ') is how much of that is done, out of 100.</p></details>' + (WP.pillarOfP(p) === 'enrolment' ? farmLink('Plan with farmers in the Farm Planner') : '') + '</div><div class="pl-r"><span class="pl-n num">' + Math.round(v) + '</span>' + stateLine(v) + '</div></li>';
+      '<p>By ' + DAYS_LONG[S.day] + ' about ' + amt(p.metric, a.expected) + ' should be done to keep pace for the deadline. ' + (rows.length > 1 ? 'The number (' + Math.round(v) + ') is the average of each person’s score, where each person counts at most 100: someone far ahead cannot cover for someone behind. That is why the totals can look met while the score is below 100.' : 'The number (' + Math.round(v) + ') is how much of that is done, out of 100.') + '</p><p><b>Behind</b> means below today’s pace line for the deadline, not below the final target.</p></details>' + (WP.pillarOfP(p) === 'enrolment' ? farmLink('Plan with farmers in the Farm Planner') : '') + '</div><div class="pl-r"><span class="pl-n num">' + Math.round(v) + '</span>' + stateLine(v) + '</div></li>';
   }
   function prioList(u) {
     var set0 = u.role === 'DA' ? dprios() : prios();
@@ -3224,17 +3268,213 @@ body::before { background: var(--bg); }
       return '<details class="dayd"' + (i === 0 ? ' open' : '') + '><summary><b>' + DAYS_LONG[dd.i] + '</b> <span class="muted">' + dd.date + ' · ' + fmtH(dayHours(dd)) + ' of ' + fmtH(dd.cap) + ' h</span></summary><ul class="blocks">' + inner + '</ul></details>';
     }).join('');
   }
+  /* ---------- frontline Today view (review S06, S14) ----------
+     Today's tasks first, in order, each with who, where, purpose, due time, output and status. Weekly totals and
+     the calculation detail stay below. Workflow links appear only once their addresses are confirmed. */
+  var WORKFLOWS = { visitReport: '', transport: '', tms: '', stock: '' }; // to be filled with verified destinations
+  var VISIT_METRICS = ['clients', 'groups', 'scoped', 'repaid', 'hvc', 'trees', 'aggr'];
+  function taskKey(personId, di, b, n) { return personId + '|' + S.region + '|' + S.wk + '|' + di + '|' + b.pid + '|' + (b.k != null ? b.k : n); }
+  function outputText(b) { if (!b.metric) return '1 check-in'; return amt(b.metric, b.units); }
+  function dueText(b, di) {
+    if (b.pid === 'ageing') return 'This week';
+    var p = pById(b.pid, setOf(S.ta)); if (!p) return '';
+    if (b.overdue) return 'Overdue since ' + DAYS_LONG[p.deadline];
+    if (p.deadline === di) return 'Today' + (p.metric === 'glcalls' && p.deadline === 2 ? ', 11am' : '');
+    return DAYS_LONG[p.deadline];
+  }
+  function openSupportFor(key) { var o = null; Object.keys(S.support).forEach(function (id) { var x = S.support[id]; if (x.task === key) o = x; }); return o; }
+  function taskCard(person, di, b, n, mine) {
+    var key = taskKey(person.id, di, b, n), done = !!S.done[key], sup = openSupportFor(key), formOpen = S.supForm === key;
+    var st = done ? ['Done', 'c-done'] : sup && sup.status === 'open' ? ['Needs support', 'c-behind'] : sup ? ['Support resolved', 'c-on'] : ['To do', 'c-none'];
+    var p = b.pid !== 'ageing' ? pById(b.pid, setOf(person.id)) : null;
+    var h = '<li class="task' + (done ? ' is-done' : '') + '"><span class="task-n num">' + (n + 1) + '</span><div class="task-b">' +
+      '<div class="task-h">' + (p ? pIcon(p) : '') + '<div><span class="pl-p">' + esc(b.title) + ' · ' + b.part + '</span><b class="task-t">' + esc(b.text) + '</b></div><span class="chip ' + st[1] + '">' + st[0] + '</span></div>' +
+      '<dl class="task-m"><div><dt>Who</dt><dd>' + esc((b.who || []).join(', ') || '–') + '</dd></div><div><dt>Where</dt><dd>' + esc(b.where || '–') + '</dd></div>' +
+      '<div><dt>Due</dt><dd' + (b.overdue ? ' class="bad"' : '') + '>' + esc(dueText(b, di)) + '</dd></div><div><dt>Output</dt><dd>' + esc(outputText(b)) + '</dd></div><div><dt>Time</dt><dd class="num">' + fmtH(b.hours) + ' h</dd></div></dl>';
+    if (sup) h += '<p class="note' + (sup.status === 'open' ? ' warn' : '') + '" style="margin-top:8px"><b>' + (sup.status === 'open' ? 'Support requested' : 'Resolved') + ':</b> ' + esc(sup.reason) + (sup.note ? ', “' + esc(sup.note) + '”' : '') + '. Owner ' + esc(sup.owner) + (sup.status === 'open' ? ', next review ' + esc(sup.review) : '') + '.' +
+      (sup.updates.length ? ' Latest: ' + esc(sup.updates[sup.updates.length - 1]) : '') + (sup.resolution ? ' Resolution: ' + esc(sup.resolution) : '') + '</p>';
+    if (mine) {
+      h += '<div class="task-a">' + (done ? '<button class="btn small" data-act="taskUndo" data-k="' + esc(key) + '">Undo done</button>' : '<button class="btn solid small" data-act="taskDone" data-k="' + esc(key) + '">Mark done</button>') +
+        (!sup || sup.status !== 'open' ? '<button class="btn small" data-act="supOpen" data-k="' + esc(key) + '">Needs support</button>' : '') +
+        (p && WP.pillarOfP(p) === 'enrolment' ? farmLinkCtx('Farm Planner for this visit', person, b) : '') +
+        (VISIT_METRICS.indexOf(b.metric) >= 0 || b.pid === 'ageing' ? (WORKFLOWS.visitReport ? '<a class="btn small" target="_blank" rel="noopener" href="' + WORKFLOWS.visitReport + '">Visit report</a>' : '') + (WORKFLOWS.transport ? '<a class="btn small" target="_blank" rel="noopener" href="' + WORKFLOWS.transport + '">Transport</a>' : '') : '') + '</div>';
+      if (formOpen) h += '<div class="supform"><label class="field"><span>What is blocking this task?</span><select id="supReason"><option>Stockout</option><option>Transport</option><option>Farmer or group not available</option><option>Weather or road</option><option>Other</option></select></label>' +
+        '<label class="field grow"><span>Note for ' + esc(DATA.byId[person.zoneId].zs) + '</span><input type="text" id="supNote" placeholder="For example: no NPK at the duka until Friday"></label><div class="task-a"><button class="btn solid small" data-act="supSend" data-k="' + esc(key) + '">Send to your ZS</button><button class="btn small" data-act="supCancel">Cancel</button></div></div>';
+    }
+    return h + '</div></li>';
+  }
+  function farmLinkCtx(text, person, b) {
+    var u = farmUrl() + '?territory=' + encodeURIComponent(person.territory || '') + '&group=' + encodeURIComponent((b.who || [])[0] || '') + '&ta=' + encodeURIComponent(person.name);
+    return '<a class="btn small farmbtn" href="' + u + '" target="_blank" rel="noopener">' + uic('leafy') + esc(text) + ' <span aria-hidden="true">↗</span><span class="sr"> (opens in a new tab)</span></a>';
+  }
+  function todayHTML(person, days, mine, plan) {
+    if (!days.length) return '<section class="sec">' + secHead('calendar', 'Today', 'The week is over, so there is nothing left to plan.') + '</section>';
+    var dd = days[0], blocks = dd.blocks, doneN = blocks.filter(function (b, n) { return S.done[taskKey(person.id, dd.i, b, n)]; }).length;
+    var h = '<section class="sec today">' + secHead('calendar', (mine ? 'Today' : 'Their day') + ', ' + DAYS_LONG[dd.i] + ' ' + dd.date, blocks.length + ' tasks · ' + fmtH(dayHours(dd)) + ' of ' + fmtH(dd.cap) + ' h · ' + doneN + ' done', blocks.length) +
+      (plan && plan.status === 'active' && plan.approvedBy ? '<p class="note" style="margin-bottom:10px"><b>' + esc(plan.approvedBy) + ' approved your changed plan' + (plan.approveComment ? ':</b> “' + esc(plan.approveComment) + '”' : '.</b>') + '</p>' : '') +
+      (plan && plan.status === 'returned' ? '<p class="note warn" style="margin-bottom:10px"><b>Returned by your ZS:</b> “' + esc(plan.comment || '') + '”. Change it and send it again, or accept the recommended plan.</p>' : '') +
+      (plan && plan.status !== 'active' && plan.status !== 'returned' ? '<p class="note" style="margin-bottom:10px">' + (plan.status === 'pending' ? 'Your changed plan is waiting for your ZS. Until it is approved, work to the tasks below.' : 'This plan is not accepted yet. Accept it below, or change it for your ZS to approve.') + '</p>' : '') +
+      '<ol class="tasks">' + blocks.map(function (b, n) { return taskCard(person, dd.i, b, n, mine); }).join('') + '</ol>';
+    var un = (comp(S.region).byTA[person.id] || comp(S.region).byDA[person.id]).plan.unscheduled || [];
+    if (un.length) h += '<div class="note warn" style="margin-top:10px"><b>Does not fit before its deadline:</b> ' + un.map(function (it) { return amt(it.p.metric, it.unscheduled) + ' of ' + esc(it.p.title) + ' (due ' + DAYS_LONG[it.p.deadline] + ')'; }).join('; ') + '. ' + (mine ? 'Raise it with your ZS today.' : 'Their ZS should decide how to recover it.') + '</div>';
+    if (!WORKFLOWS.visitReport) h += '<p class="sub" style="margin-top:8px">Visit report and transport buttons appear on each task once their addresses are confirmed.</p>';
+    return h + '</section>';
+  }
+  /* support requests stay open with the ZS until resolved, whatever happens to the plan */
+  function supportHTML(zones, title) {
+    var ids = zones.map(function (z) { return z.id; }), items = Object.keys(S.support).map(function (k) { return S.support[k]; }).filter(function (x) { return ids.indexOf(x.zoneId) >= 0 && x.region === S.region; });
+    var open = items.filter(function (x) { return x.status === 'open'; });
+    if (!items.length) return '';
+    var h = '<section class="sec">' + secHead('check', title || 'Support requests', open.length + ' open. They stay open until someone resolves them, even after a plan is approved.', open.length) + '<ul class="clist">';
+    items.sort(function (a, b) { return (a.status === 'open' ? 0 : 1) - (b.status === 'open' ? 0 : 1); }).forEach(function (x) {
+      var who = DATA.byId[x.personId];
+      h += '<li class="crow static supitem"><div class="cr-n" style="width:100%"><b>' + esc(who.name) + ' · ' + esc(x.title) + '</b><small>' + esc(x.taskText) + '</small>' +
+        '<p style="margin-top:6px"><span class="chip ' + (x.status === 'open' ? 'c-behind' : 'c-done') + '">' + (x.status === 'open' ? 'Open' : 'Resolved') + '</span> <b>' + esc(x.reason) + '</b>' + (x.note ? ': “' + esc(x.note) + '”' : '') + ' · Owner ' + esc(x.owner) + (x.status === 'open' ? ' · next review ' + esc(x.review) : '') + '</p>' +
+        (x.updates.length ? '<p class="sub">' + x.updates.map(esc).join(' · ') + '</p>' : '') + (x.resolution ? '<p class="sub"><b>Resolution:</b> ' + esc(x.resolution) + '</p>' : '') +
+        (x.status === 'open' && (S.role === 'zs' || S.role === 'ac' || S.role === 'rm') ? '<div class="task-a"><input type="text" id="supUpd' + x.id + '" placeholder="Update or resolution (what was done, evidence)" style="flex:1 1 260px"><button class="btn small" data-act="supUpdate" data-id="' + x.id + '">Add update</button><button class="btn solid small" data-act="supResolve" data-id="' + x.id + '">Resolve</button></div>' : '') +
+        '</div></li>';
+    });
+    return h + '</ul></section>';
+  }
+  /* S11: when priorities change after someone accepted their plan, say exactly what changed */
+  function prioSig(l) { return l.map(function (p) { return { id: p.id, title: p.title, metric: p.metric, weight: p.weight, target: p.target, deadline: p.deadline }; }); }
+  function changeSummaryHTML(id) {
+    var cur = prioSig(setOf(id)), curJ = JSON.stringify(cur), last = null;
+    Object.keys(S.plans).forEach(function (k) { var pl = S.plans[k]; if (pl.taId === id && pl.prioSig && (pl.status === 'active' || pl.status === 'pending')) last = pl; });
+    if (!last || JSON.stringify(last.prioSig) === curJ) return '';
+    var old = last.prioSig, byId = function (l, i) { return l.filter(function (p) { return p.id === i; })[0]; }, lines = [];
+    cur.forEach(function (p) {
+      var o = byId(old, p.id);
+      if (!o) { lines.push('Added: <b>' + esc(p.title) + '</b> (' + p.weight + '%, due ' + DAYS_LONG[p.deadline] + ')'); return; }
+      if (o.metric !== p.metric || o.title !== p.title) lines.push('Replaced: <b>' + esc(o.title) + '</b> (' + esc(M[o.metric].label) + ') with <b>' + esc(p.title) + '</b> (' + esc(M[p.metric].label) + ', ' + esc(targetText(p)) + ', ' + p.weight + '%)');
+      else {
+        if (o.weight !== p.weight) lines.push(esc(p.title) + ': weight ' + o.weight + '% → <b>' + p.weight + '%</b>');
+        if (o.target !== p.target) lines.push(esc(p.title) + ': target ' + o.target + ' → <b>' + p.target + '</b>');
+        if (o.deadline !== p.deadline) lines.push(esc(p.title) + ': deadline ' + DAYS_LONG[o.deadline] + ' → <b>' + DAYS_LONG[p.deadline] + '</b>');
+      }
+    });
+    old.forEach(function (o) { if (!byId(cur, o.id)) lines.push('Removed: <b>' + esc(o.title) + '</b>'); });
+    return '<section class="sec changebox"><div class="note warn"><b>Your RM changed this week’s priorities after the plan was ' + (last.status === 'active' ? 'accepted' : 'sent for approval') + '.</b><ul>' + lines.map(function (l) { return '<li>' + l + '</li>'; }).join('') + '</ul>' +
+      'The plan below is rebuilt from the new priorities and is not accepted yet. ' + (S.role === 'ta' || S.role === 'da' ? 'Check today’s tasks, then accept it again or change it.' : 'They need to accept it again.') + '</div></section>';
+  }
+  /* ---------- S13: up to three targeted interventions for an AC today ---------- */
+  function acActionsHTML(area) {
+    var res = comp(S.region), cands = [];
+    area.zones.forEach(function (z) {
+      prios().concat(dprios()).forEach(function (p) {
+        var v = prioScore(z, p); if (v == null || v >= 95) return;
+        var duka = isDA(p), rows = duka ? z.das.map(function (o) { return res.byDA[o.id]; }) : z.tas.map(function (t) { return res.byTA[t.id]; });
+        var owed = sum(rows, function (r) { return r.calcs[p.id] ? (duka ? Math.max(0, r.calcs[p.id].need - r.calcs[p.id].gain) : r.calcs[p.id].ask) : 0; });
+        if (owed <= (M[p.metric].unit === 'KES' ? 500 : 0.5)) return;
+        var unsched = sum(rows, function (r) { var it = (r.plan.unscheduled || []).filter(function (x) { return x.pid === p.id; })[0]; return it ? it.unscheduled : 0; });
+        var carriers = rows.filter(function (r) { return r.calcs[p.id] && (duka ? r.calcs[p.id].need - r.calcs[p.id].gain : r.calcs[p.id].ask) > 0.01; })
+          .sort(function (a, b) { return (duka ? (b.calcs[p.id].need - b.calcs[p.id].gain) - (a.calcs[p.id].need - a.calcs[p.id].gain) : b.calcs[p.id].ask - a.calcs[p.id].ask); }).slice(0, 2);
+        var daysLeft = p.deadline - S.day, urgency = daysLeft <= 0 ? 2 : daysLeft === 1 ? 1.5 : 1;
+        var recover = Math.max(0, owed - unsched);
+        cands.push({ z: z, p: p, v: v, owed: owed, unsched: unsched, carriers: carriers, daysLeft: daysLeft, recover: recover,
+          rank: (100 - v) * (0.5 + p.weight / 100) * urgency * (recover > 0 ? 1 : 0.6) });
+      });
+    });
+    cands.sort(function (a, b) { return b.rank - a.rank; });
+    var pickd = [], seen = {};
+    cands.forEach(function (c) { if (pickd.length < 3 && !seen[c.z.id]) { pickd.push(c); seen[c.z.id] = 1; } });
+    cands.forEach(function (c) { if (pickd.length < 3 && pickd.indexOf(c) < 0) pickd.push(c); });
+    var h = '<section class="sec">' + secHead('target', 'Today’s interventions', pickd.length ? 'Ranked by deadline risk and the gap you can still recover. Up to three; fewer when fewer need you.' : '', pickd.length || null);
+    if (!pickd.length) return h + '<p class="empty">No zone in ' + esc(area.name) + ' needs an intervention today. Nothing is added just to fill the list.</p></section>';
+    h += '<ol class="acts">';
+    pickd.forEach(function (c, n) {
+      var names = c.carriers.map(function (r) { var o = isDA(c.p) ? r.calcs[c.p.id].need - r.calcs[c.p.id].gain : r.calcs[c.p.id].ask; return r.ta.name + ' (' + amt(c.p.metric, o) + ')'; }).join(' and ');
+      var m = c.p.metric, zs = 'ZS ' + c.z.zs, action;
+      if (isDA(c.p)) action = 'Call ' + zs + ' and Duka Assistant ' + (c.carriers[0] ? c.carriers[0].ta.name : '') + ' about ' + c.p.title.toLowerCase() + ': agree what moves today and what support they need.';
+      else if (m === 'groups' || m === 'clients') action = 'Join ' + zs + ' on enrolment visits with ' + names + ', who carry most of the gap.';
+      else if (m === 'repaid') action = 'Go through the largest arrears with ' + zs + ' and agree joint visits for ' + names + '.';
+      else if (m === 'glcalls') action = c.daysLeft <= 0 ? 'The calls were due ' + DAYS_LONG[c.p.deadline] + ' 11am. Ask ' + zs + ' to get the rest made this morning, starting with ' + names + ', and reassign any that cannot.' : 'Ask ' + zs + ' to confirm the calls are made by ' + DAYS_LONG[c.p.deadline] + ' 11am; reassign any TA who cannot, starting with ' + names + '.';
+      else if (m === 'training') action = 'Ask ' + zs + ' to block training time today for ' + names + '.';
+      else action = 'Agree with ' + zs + ' which of ' + names + '’s visits move to today.';
+      if (c.unsched > 0.01) action += ' Escalate the ' + amt(m, c.unsched) + ' that will not fit to the RM.';
+      var due = c.daysLeft <= 0 ? 'Today, first thing (overdue since ' + DAYS_LONG[c.p.deadline] + ')' : c.daysLeft === 1 ? 'Today, before tomorrow’s deadline' : 'Today';
+      var key = area.id + '|' + S.wk + '|' + S.day + '|' + c.z.id + '|' + c.p.id, st = S.acts[key];
+      h += '<li class="act"><span class="task-n num">' + (n + 1) + '</span><div class="task-b"><div class="task-h" style="grid-template-columns:minmax(0,1fr) auto"><div><span class="pl-p">' + esc(c.z.name) + ' · ' + esc(zs) + '</span><b class="task-t">' + esc(action) + '</b></div>' +
+        (st ? '<span class="chip ' + (st.status === 'done' ? 'c-done' : 'c-behind') + '">' + (st.status === 'done' ? 'Done' : 'Not done') + '</span>' : '<span class="chip c-none">To do</span>') + '</div>' +
+        '<dl class="task-m"><div><dt>Why</dt><dd>' + esc(c.p.title) + ' at ' + Math.round(c.v) + ': ' + esc(amt(m, c.owed)) + ' still owed by ' + DAYS_LONG[c.p.deadline] + '</dd></div><div><dt>Due</dt><dd>' + esc(due) + '</dd></div>' +
+        '<div><dt>Expected result</dt><dd>' + (c.recover > 0.01 ? 'Recovers about ' + esc(amt(m, c.recover)) + ' by ' + DAYS_LONG[c.p.deadline] : 'Nothing more fits; the gap needs an RM decision') + '</dd></div></dl>' +
+        (st && st.note ? '<p class="sub">Follow-up: ' + esc(st.note) + '</p>' : '') +
+        '<div class="task-a"><input type="text" id="actNote' + n + '" placeholder="Follow-up note (what happened)" style="flex:1 1 220px"><button class="btn solid small" data-act="actDone" data-k="' + esc(key) + '" data-n="' + n + '">Done</button><button class="btn small" data-act="actNot" data-k="' + esc(key) + '" data-n="' + n + '">Not done</button></div></div></li>';
+    });
+    return h + '</ol></section>';
+  }
+  /* ---------- S05: the gap, what was assigned, and what cannot be assigned ---------- */
+  function gapHTML(u) {
+    if (!(u.tas || u.zones || u.areas)) return '';
+    var res = comp(S.region), zs = u.tas ? [u] : u.zones ? u.zones : allZones(u), out = [];
+    prios().forEach(function (p) {
+      if (M[p.metric].kind !== 'season') return;
+      var gap = 0, assigned = 0, un = 0, unsched = 0;
+      zs.forEach(function (z) { var za = res.zoneAlloc[z.id] && res.zoneAlloc[z.id][p.id]; if (!za) return; gap += za.gap; un += za.unabsorbed;
+        z.tas.forEach(function (t) { var r = res.byTA[t.id]; assigned += r.calcs[p.id].ask; var it = (r.plan.unscheduled || []).filter(function (x) { return x.pid === p.id; })[0]; if (it) unsched += it.unscheduled; }); });
+      if (un > 0.5 || unsched > 0.5) out.push({ p: p, gap: gap, assigned: assigned, un: un, unsched: unsched });
+    });
+    if (!out.length) return '';
+    return '<section class="sec"><div class="panel" style="border-left:4px solid var(--s-behind)"><h3>Not all of the gap can be delivered</h3><ul class="flags">' + out.map(function (o) {
+      return '<li><b>' + esc(o.p.title) + '</b>: short of the ' + DAYS_LONG[o.p.deadline] + ' target by <b>' + esc(amt(o.p.metric, o.gap)) + '</b>. Assigned to TAs who are behind: ' + esc(amt(o.p.metric, o.assigned)) + '.' +
+        (o.un > 0.5 ? ' Cannot be assigned, because the TAs have no more ' + esc(M[o.p.metric].unit) + ' left to work with: <b>' + esc(amt(o.p.metric, o.un)) + '</b>.' : '') +
+        (o.unsched > 0.5 ? ' Assigned but no room in TA hours before the deadline: <b>' + esc(amt(o.p.metric, o.unsched)) + '</b>.' : '') + '</li>';
+    }).join('') + '</ul><p class="sub" style="margin-top:6px">Escalate this to the RM: move the deadline, add people, or lower the target. Reweighting alone cannot close it.</p></div></section>';
+  }
+  /* ---------- S11: trees and chicks by Stawi Station, for the ZS ---------- */
+  function stawiHTML(u) {
+    if (!u.tas || !prios().some(function (p) { return p.metric === 'trees' || WP.pillarOfP(p) === 'trees'; })) return '';
+    var res = comp(S.region), byS = {};
+    u.stawi.forEach(function (st) { byS[st] = { tO: 0, tC: 0, tD: 0, cO: 0, cC: 0, cD: 0, quiet: [] }; });
+    u.tas.forEach(function (t) {
+      var ordered = 0; for (var i = 0; i <= S.day; i++) ordered += t.daily.trees[i];
+      var chicks = Math.round(ordered * t.chickShare), trees = ordered - chicks, x = byS[t.stawi];
+      var tc = Math.floor(trees * t.collectF), cc = Math.floor(chicks * t.collectF);
+      x.tO += trees; x.cO += chicks; x.tC += tc; x.cC += cc; x.tD += Math.floor(tc * t.distF); x.cD += Math.floor(cc * t.distF);
+      if (ordered === 0) x.quiet.push(t.name);
+    });
+    var h = '<section class="sec">' + secHead('people', 'Trees and chicks by Stawi Station', 'Orders, collection and distribution, counted separately. Up to ' + DAYS_LONG[S.day] + '.') +
+      '<div class="panel"><div class="scroll"><table><thead><tr><th>Station</th><th class="r">Trees ordered</th><th class="r">collected</th><th class="r">distributed</th><th class="r">Chicks ordered</th><th class="r">collected</th><th class="r">distributed</th><th>Follow up</th></tr></thead><tbody>';
+    u.stawi.forEach(function (st) {
+      var x = byS[st], fl = [];
+      if (x.tO && x.tD / x.tO < 0.5) fl.push('tree distribution behind');
+      if (x.cO && x.cD / x.cO < 0.5) fl.push('chick distribution behind');
+      if (x.quiet.length) fl.push('no orders yet: ' + x.quiet.join(', '));
+      h += '<tr><td><b>' + esc(st) + '</b></td><td class="r n">' + x.tO + '</td><td class="r n">' + x.tC + '</td><td class="r n">' + x.tD + '</td><td class="r n">' + x.cO + '</td><td class="r n">' + x.cC + '</td><td class="r n">' + x.cD + '</td><td>' + (fl.length ? '<span class="chip c-slip">Follow up</span> ' + esc(fl.join('; ')) : '<span class="muted">–</span>') + '</td></tr>';
+    });
+    return h + '</tbody></table></div><p class="sub" style="margin-top:8px">Illustrative: the stages and where each count comes from still need agreeing between Product and Operations.</p></div></section>';
+  }
+  /* ---------- S15: close the week deliberately and decide what carries forward ---------- */
+  function closeOutHTML() {
+    if (S.role !== 'rm' || S.wk !== 1) return '';
+    var k = S.region + '|1', done = S.closed[k];
+    if (done) return '<section class="sec">' + secHead('check', 'Week of ' + wkLabel(1) + ' closed', 'Closed ' + esc(done.at) + '. These decisions show when you plan the next week.') + '<div class="panel"><ul class="flags">' +
+      done.items.map(function (it) { return '<li class="info"><b>' + esc(it.title) + '</b>: ' + esc(it.gapText) + ' · ' + esc(it.decision) + '</li>'; }).join('') + '</ul></div></section>';
+    if (S.day < 5) return '<section class="sec"><p class="sub">Closing the week opens when the week is over: set “Up to” to Saturday.</p></section>';
+    var res = comp(S.region), items = [];
+    prios().concat(dprios()).forEach(function (p) {
+      var rows = isDA(p) ? res.dRows : res.rows, missed = rows.filter(function (r) { return r.calcs[p.id] && r.calcs[p.id].remaining > (M[p.metric].unit === 'KES' ? 500 : 0.5); });
+      var gap = sum(missed, function (r) { return r.calcs[p.id].remaining; });
+      items.push({ p: p, missed: missed.length, n: rows.length, gap: gap });
+    });
+    var h = '<section class="sec">' + secHead('check', 'Close the week of ' + wkLabel(1), 'What was missed, and what carries into next week. Results stay as they are; corrections can still come in.') + '<div class="panel"><div class="scroll"><table><thead><tr><th>Priority</th><th class="r">Staff short</th><th class="r">Still owed</th><th>Decision</th></tr></thead><tbody>';
+    items.forEach(function (it, i) {
+      h += '<tr><td><b>' + esc(it.p.title) + '</b> <span class="muted">' + (isDA(it.p) ? 'Duka' : 'TA') + '</span></td><td class="r n">' + it.missed + ' of ' + it.n + '</td><td class="r n">' + (it.gap > 0 ? esc(amt(it.p.metric, it.gap)) : '–') + '</td><td>' +
+        (it.gap > 0 ? '<select id="carry' + i + '"><option>Carry the gap into next week</option><option>Covered by next week’s targets</option><option>Drop it</option></select>' : '<span class="chip c-done">Met</span>') + '</td></tr>';
+    });
+    return h + '</tbody></table></div><div class="planhd" style="margin-top:10px"><button class="btn solid" data-act="closeWeek">Close the week</button></div></div></section>';
+  }
   function territoryHome(t) {
     S.ta = t.id; S.zone = t.zoneId;
     var r = comp(S.region).byTA[t.id], pl = peekPlan(t.id), days = pl ? effDays(pl, r) : r.plan.days, mine = S.role === 'ta';
-    var h = unitCard(t) + prioList(t) + (prios().some(function (p) { return WP.pillarOfP(p) === 'enrolment'; }) ? farmCard(mine ? 'Use it on enrolment visits: map the farmer’s field, protect household maize first, then show what the rest of the land could earn. It works on a phone, in the field.' : 'TAs use it on enrolment visits to map a farmer’s field, protect household maize and show what the rest of the land could earn.') : '');
+    var h = unitCard(t) + changeSummaryHTML(t.id) + todayHTML(t, days, mine, pl) + prioList(t) + (prios().some(function (p) { return WP.pillarOfP(p) === 'enrolment'; }) ? farmCard(mine ? 'Use it on enrolment visits: map the farmer’s field, protect household maize first, then show what the rest of the land could earn. It works on a phone, in the field.' : 'TAs use it on enrolment visits to map a farmer’s field, protect household maize and show what the rest of the land could earn.') : '');
     h += '<section class="sec">' + secHead('calendar', (mine ? 'Your plan' : 'The plan') + ' for the rest of the week', '') + '<div class="planhd">' + planChip(t.id) +
       (mine ? (!pl || pl.status === 'proposed' ? ' <button class="btn solid" data-act="accept">Accept this plan</button>' : '') + ' <button class="btn" data-tab="week">Change the plan</button>' : ' <button class="btn" data-tab="week">Open the full plan</button>') + '</div>' + dayBlocks(days) + '</section>';
     return h;
   }
   function daHome(o) {
     S.ta = o.id; S.zone = o.zoneId;
-    var r = comp(S.region).byDA[o.id], h = unitCard(o) + prioList(o);
+    var r = comp(S.region).byDA[o.id], dpl = peekPlan(o.id), h = unitCard(o) + changeSummaryHTML(o.id) + todayHTML(o, dpl ? effDays(dpl, r) : r.plan.days, S.role === 'da', dpl) + prioList(o);
     h += S.role === 'da' ? planSection(r, dprios()) : '<section class="sec">' + secHead('calendar', 'The plan for the rest of the week', '') + '<div class="planhd">' + planChip(o.id) + '</div>' + dayBlocks(effDays(peekPlan(o.id) || {}, r)) + '</section>';
     h += '<section class="sec">' + secHead('shop', S.role === 'da' ? 'Your dukas' : 'Dukas', '', o.dukas.length) + '<ul class="clist">' + o.dukas.map(function (d) { return '<li class="crow static"><span class="cr-n"><b>' + esc(d.name) + '</b><small>' + esc(d.village) + '</small></span></li>'; }).join('') + '</ul></section>';
     return h;
@@ -3246,7 +3486,8 @@ body::before { background: var(--bg); }
     if (u.id !== homeUnit().id) { var pp = pathOf(u), up = pp[pp.length - 2]; back = '<button class="backlink" data-act="goto" data-id="' + up.id + '"><span aria-hidden="true">‹</span> Back to ' + esc(unitName(up)) + '</button>'; }
     if (u.role === 'DA') return back + daHome(u);
     if (!u.areas && !u.zones && !u.tas) return back + territoryHome(u);
-    return back + unitCard(u) + waitingHTML() + prioList(u) + childList(u);
+    var zs0 = u.tas ? [u] : u.zones ? u.zones : allZones(u);
+    return back + unitCard(u) + waitingHTML() + (u.zones && S.role === 'ac' ? acActionsHTML(u) : '') + supportHTML(zs0) + gapHTML(u) + prioList(u) + stawiHTML(u) + childList(u) + (u.areas ? closeOutHTML() : '');
   }
   function dukaSetHTML() {
     var l = dpriosWk(), ro = S.role !== 'rm' || S.wk === 0, tot = sum(l, function (p) { return p.weight; });
@@ -3295,7 +3536,8 @@ body::before { background: var(--bg); }
       if (!pub) return '<div class="panel sec"><h3>Not published yet</h3><p class="sub" style="margin-top:6px">' + esc(region().rm) + ' has not published the priorities for the week of ' + wkLabel(S.wk) + '. They will appear here once published.</p></div>';
       return pubSnapHTML(S.wkPubSnap[wkKey()]) || (viewPriorities() + dukaSetHTML());
     }
-    if (!wkStarted(S.wk)) return '<div class="panel sec startwk"><h3>Plan the week of ' + wkLabel(S.wk) + '</h3><p class="sub" style="margin:6px 0 14px">Start from the priorities you set for the week of ' + esc(from[2]) + ', then change what you need. Nothing reaches the team until you publish.</p>' +
+    var cl = S.closed[S.region + '|1'], carry = cl && S.wk === 2 ? '<p class="note" style="margin:0 0 10px"><b>Carried from ' + wkLabel(1) + ':</b> ' + cl.items.filter(function (x) { return x.decision === 'Carry the gap into next week'; }).map(function (x) { return esc(x.title) + ' (' + esc(x.gapText) + ')'; }).join('; ') + '</p>' : '';
+    if (!wkStarted(S.wk)) return '<div class="panel sec startwk"><h3>Plan the week of ' + wkLabel(S.wk) + '</h3>' + carry + '<p class="sub" style="margin:6px 0 14px">Start from the priorities you set for the week of ' + esc(from[2]) + ', then change what you need. Nothing reaches the team until you publish.</p>' +
       '<div class="planhd"><button class="btn solid" data-act="wkStart">Copy the week of ' + esc(from[2]) + '</button><button class="btn" data-act="wkStartDefault">Start from the region’s usual priorities</button></div></div>';
     return viewPriorities() + dukaSetHTML();
   }
@@ -3483,9 +3725,12 @@ body::before { background: var(--bg); }
   function offWeek() {
     var lab = wkLabel(S.wk), st = wkStatus(S.wk);
     if (S.wk === 0) return '<div class="panel sec"><h3>No results held for the week of ' + lab + '</h3><p class="sub" style="margin:6px 0 12px">The prototype holds activity for the week of 9 November only. In the real tool this week’s results would be here, read only.</p><div class="planhd"><button class="btn solid" data-act="thisWeek">See the week of ' + wkLabel(1) + '</button></div></div>';
-    return '<div class="panel sec"><h3>The week of ' + lab + ' has not happened yet</h3><p class="sub" style="margin:6px 0 12px">Plans and results appear once the week starts and activity comes in. Its priorities are <b>' + st.toLowerCase() + '</b>.</p><div class="planhd">' +
+    var head = S.wk === 2 ? 'The week of ' + lab + ' is under way' : 'The week of ' + lab + ' has not started yet';
+    var body = S.wk === 2 ? 'Its results come in daily in the full tool. The prototype only holds activity up to 14 November, so this week’s results and plans are not shown here.' : 'Plans and results appear once the week starts and activity comes in.';
+    return '<div class="panel sec"><h3>' + head + '</h3><p class="sub" style="margin:6px 0 12px">' + body + ' Its priorities are <b>' + st.toLowerCase() + '</b>.</p><div class="planhd">' +
       '<button class="btn solid" data-tab="priorities">' + (S.role === 'rm' && st !== 'Published' ? 'Set the priorities for this week' : 'See the priorities for this week') + '</button><button class="btn" data-act="thisWeek">See the week of ' + wkLabel(1) + '</button></div></div>';
   }
+
   var toastT = null;
   function toast(msg) {
     var el = $('toast'); if (!el) return;
@@ -3517,6 +3762,36 @@ body::before { background: var(--bg); }
     if (act === 'collapseAll') { allZones(region()).forEach(function (z) { S.open[z.id] = false; S.open[z.areaId] = true; }); return render(); }
     if (act === 'plan') { leaveEdit(); var t = DATA.byId[b.dataset.id]; S.region = t.regionId; S.ta = t.id; S.zone = t.zoneId; S.prio = null; return setTab('week'); }
     if (act === 'thisWeek') { S.wk = 1; return render(); }
+    if (act === 'actDone' || act === 'actNot') { S.acts[b.dataset.k] = { status: act === 'actDone' ? 'done' : 'not', note: ($('actNote' + b.dataset.n).value || '').trim() }; toast(act === 'actDone' ? 'Marked done.' : 'Marked not done. Keep it for tomorrow.'); return render(); }
+    if (act === 'closeWeek') {
+      var r9 = comp(S.region), its = [];
+      prios().concat(dprios()).forEach(function (p, i) {
+        var rows9 = isDA(p) ? r9.dRows : r9.rows, gap9 = sum(rows9, function (r) { return r.calcs[p.id] ? r.calcs[p.id].remaining : 0; });
+        var sel = $('carry' + i); its.push({ title: p.title, gapText: gap9 > (M[p.metric].unit === 'KES' ? 500 : 0.5) ? amt(p.metric, gap9) + ' still owed' : 'met', decision: sel ? sel.value : 'Nothing to carry' });
+      });
+      S.closed[S.region + '|1'] = { at: new Date().toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }), items: its };
+      toast('Week closed. The carry-forward decisions show when you plan the next week.'); return render();
+    }
+    if (act === 'taskDone') { S.done[b.dataset.k] = true; toast('Marked done.'); return render(); }
+    if (act === 'taskUndo') { delete S.done[b.dataset.k]; return render(); }
+    if (act === 'supOpen') { S.supForm = b.dataset.k; return render(); }
+    if (act === 'supCancel') { S.supForm = null; return render(); }
+    if (act === 'supSend') {
+      var sk = b.dataset.k, parts = sk.split('|'), person = DATA.byId[parts[0]], di = +parts[3], zn = DATA.byId[person.zoneId];
+      var rowP = comp(S.region).byTA[person.id] || comp(S.region).byDA[person.id], plP = peekPlan(person.id), dP = (plP ? effDays(plP, rowP) : rowP.plan.days).filter(function (x) { return x.i === di; })[0];
+      var blk = dP ? dP.blocks.filter(function (bb, n) { return taskKey(person.id, di, bb, n) === sk; })[0] : null;
+      S.uid++; var sid = 's' + Date.now().toString(36) + S.uid;
+      S.support[sid] = { id: sid, task: sk, personId: person.id, zoneId: zn.id, region: S.region, title: blk ? blk.title : 'Task', taskText: blk ? blk.text : '', reason: $('supReason').value, note: ($('supNote').value || '').trim(),
+        owner: 'ZS ' + zn.zs, review: DAYS_LONG[Math.min(5, di + 1)], status: 'open', updates: [], resolution: '' };
+      S.supForm = null; toast('Sent to ' + zn.zs + '. It stays open until it is resolved.'); return render();
+    }
+    if (act === 'supUpdate' || act === 'supResolve') {
+      var sx = S.support[b.dataset.id], txt = ($('supUpd' + b.dataset.id).value || '').trim();
+      if (!txt) { toast(act === 'supResolve' ? 'Say how it was resolved, so the request has a record.' : 'Write the update first.'); return; }
+      var who0 = S.role === 'zs' ? 'ZS' : S.role === 'ac' ? 'AC' : 'RM';
+      if (act === 'supUpdate') { sx.updates.push(who0 + ': ' + txt); toast('Update added.'); } else { sx.status = 'resolved'; sx.resolution = txt; toast('Resolved.'); }
+      return render();
+    }
     if (act === 'resetAsk') { S.confirmReset = true; return render(); }
     if (act === 'resetNo') { S.confirmReset = false; return render(); }
     if (act === 'resetYes') {
@@ -3594,7 +3869,7 @@ body::before { background: var(--bg); }
     var ta0 = S.ta, pl = S.plans[planKey(ta0)] || null, r0 = null;
     if (act === 'accept' || act === 'useRecAccept') {
       pl = getPlan(ta0); pl.status = 'active'; pl.days = null; pl.approvedBy = null; pl.snap = null; pl.reason = ''; pl.comment = '';
-      pl.log.push('You accepted the recommended plan'); S.err[ta0] = ''; S.edit = false; toast('Plan accepted. It is now the plan for the rest of the week.'); return render();
+      pl.prioSig = prioSig(setOf(ta0)); pl.log.push('You accepted the recommended plan'); S.err[ta0] = ''; S.edit = false; toast('Plan accepted. It is now the plan for the rest of the week.'); return render();
     }
     if (act === 'editStart') { startEdit(ta0); return render(); }
     if (act === 'editCancel') { leaveEdit(); S.err[ta0] = ''; return render(); }
@@ -3604,7 +3879,7 @@ body::before { background: var(--bg); }
       pl = getPlan(ta0); r0 = rowOf(ta0);
       if (!pl.days || daysSig(pl.days) === daysSig(r0.plan.days)) S.err[ta0] = 'Nothing has changed from the recommended plan. Change a block first, or accept the plan as it is.';
       else if (!(pl.reason || '').trim()) S.err[ta0] = 'Say why you are changing the plan. ' + r0.zone.zs + ' needs it to decide.';
-      else { pl.status = 'pending'; pl.comment = ''; pl.snap = null; pl.log.push('You sent it to ' + r0.zone.zs); S.edit = false; S.err[ta0] = ''; toast('Sent to ' + r0.zone.zs + ' for approval.'); }
+      else { pl.prioSig = prioSig(setOf(ta0)); pl.status = 'pending'; pl.comment = ''; pl.snap = null; pl.log.push('You sent it to ' + r0.zone.zs); S.edit = false; S.err[ta0] = ''; toast('Sent to ' + r0.zone.zs + ' for approval.'); }
       return render();
     }
     if (act === 'bminus' || act === 'bplus' || act === 'bremove') {
