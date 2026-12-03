@@ -1000,6 +1000,11 @@ body::before { background: var(--bg); }
 .rulelist li.hit b { color: var(--ink-3); text-decoration: line-through; }
 .rulelist li .chip { margin-left: auto; }
 
+/* Note to staff: hint and mismatch warning */
+.edit .field .hint { font-size: 12.5px; color: var(--ink-2); font-weight: 400; text-transform: none; letter-spacing: 0; margin-top: 4px; display: block; }
+.notewarn:empty { display: none; }
+.notewarn { margin-top: 8px; font-size: 13px; padding: 8px 10px; border-radius: 6px; background: #FFF4D6; border-left: 3px solid #E0A100; color: var(--ink); }
+
 </style>
 <div id="app"></div>
 <script>
@@ -2136,6 +2141,20 @@ body::before { background: var(--bg); }
     if (k === 'rule') return (p.target >= 100 ? 'every' : p.target + '% of') + ' group not contacted for ' + (p.days || 30) + ' days or more, by ' + dl(p);
     return (M[p.metric].unit === 'KES' ? 'KES ' + Number(p.target).toLocaleString('en-GB') : p.target + ' ' + M[p.metric].unit) + ' each by ' + dl(p);
   }
+  /* The note is free text; warn when it names a % or a day the fields do not use. */
+  var DAY_WORDS = [['monday', 'mon'], ['tuesday', 'tue', 'tues'], ['wednesday', 'wed'], ['thursday', 'thu', 'thur', 'thurs'], ['friday', 'fri'], ['saturday', 'sat']];
+  function noteCheck(p) {
+    var t = String(p.text || '').toLowerCase(), out = [], kind = M[p.metric].kind;
+    if (kind !== 'count') {
+      var pc = (t.match(/\d+(?:\.\d+)?\s*%/g) || []).map(function (x) { return parseFloat(x); });
+      if (pc.length && pc.indexOf(Number(p.target)) < 0) out.push('Your note says ' + pc[0] + '%, the target is ' + p.target + '%.');
+    }
+    var re = /\b(?:by|before|until|till|on)\s+(?:end of\s+|the end of\s+)?([a-z]+)/g, mm, days = [];
+    while ((mm = re.exec(t))) DAY_WORDS.forEach(function (w, d) { if (w.indexOf(mm[1]) >= 0 && days.indexOf(d) < 0) days.push(d); });
+    if (days.length && days.indexOf(p.deadline) < 0) out.push('Your note says ' + DAYS_LONG[days[0]] + ', the deadline is ' + DAYS_LONG[p.deadline] + '.');
+    return out;
+  }
+  function noteWarnHTML(p) { var w = noteCheck(p); return w.length ? '<b>Check your note.</b> ' + esc(w.join(' ')) + ' Staff will read the note, the plan follows the fields.' : ''; }
   function readAs(p) { return WP.PILLARS[WP.pillarOfP(p)].label + ' pillar · ' + WP.KIND_LABEL[M[p.metric].kind] + ' · ' + M[p.metric].label + ' · ' + targetText(p) + (p.norm ? ' · norm ' + p.norm + ' a day' : ''); }
   var ST = { done: ['Target met', 'c-done'], ahead: ['Ahead', 'c-ahead'], on: ['On track', 'c-on'], slip: ['Slipping', 'c-slip'], behind: ['Behind', 'c-behind'], critical: ['Well behind', 'c-crit'] };
   function chip(st) { return '<span class="chip ' + ST[st][1] + '">' + ST[st][0] + '</span>'; }
@@ -2295,7 +2314,7 @@ body::before { background: var(--bg); }
       '<label class="field"><span>Measure</span><select id="m' + i + '" data-f="metric" data-i="' + i + '">';
     Object.keys(M).forEach(function (k) { h += '<option value="' + k + '"' + (k === p.metric ? ' selected' : '') + '>' + esc(M[k].label) + '</option>'; });
     h += '</select></label><span class="kind">' + WP.KIND_LABEL[kind] + '</span></div>' +
-      '<label class="field"><span>What the RM writes</span><textarea rows="2" id="x' + i + '" data-f="text" data-i="' + i + '">' + esc(p.text) + '</textarea></label>' +
+      '<label class="field"><span>Note to staff</span><textarea rows="2" id="x' + i + '" data-f="text" data-i="' + i + '" aria-describedby="xh' + i + '">' + esc(p.text) + '</textarea><small class="hint" id="xh' + i + '">Staff read this word for word. The engine doesn\u2019t read it: the plan comes from the measure, target, deadline and weight.</small></label>' +
       '<div class="row">' + (kind === 'rule' ? '<label class="field"><span>Days without contact</span><input type="number" id="dy' + i + '" min="1" step="1" data-f="days" data-i="' + i + '" value="' + (p.days || 30) + '"></label>' : '') + '<label class="field"><span>' + (kind === 'count' ? 'Number each' : kind === 'rule' ? '% of flagged groups' : '% target') + '</span><input type="number" id="g' + i + '" min="0" step="1" data-f="target" data-i="' + i + '" value="' + p.target + '"></label>' +
       '<label class="field"><span>Deadline</span><select id="d' + i + '" data-f="deadline" data-i="' + i + '">';
     [0, 1, 2, 3, 4, 5].forEach(function (d) { h += '<option value="' + d + '"' + (d === p.deadline ? ' selected' : '') + '>' + DAYS[d] + '</option>'; });
@@ -2303,7 +2322,7 @@ body::before { background: var(--bg); }
     if (kind === 'season') h += '<label class="field"><span>Daily norm (0 = none)</span><input type="number" id="n' + i + '" min="0" step="1" data-f="norm" data-i="' + i + '" value="' + p.norm + '"></label>';
     h += '<div class="field"><span>Weight</span><div class="wt"><input type="range" id="r' + i + '" min="0" max="100" step="5" data-f="weight" data-i="' + i + '" value="' + p.weight + '" aria-label="Weight"><b class="num" id="wv' + i + '">' + p.weight + '%</b></div></div>' +
       (n > 1 ? '<button class="btn small" data-act="remove" data-i="' + i + '">Remove</button>' : '') + '</div>' +
-      '<div class="readas" id="ra' + i + '">Read as: ' + esc(readAs(p)) + '</div></article>';
+      '<div class="readas" id="ra' + i + '">Read as: ' + esc(readAs(p)) + '</div><div class="notewarn" id="nw' + i + '" role="status">' + noteWarnHTML(p) + '</div></article>';
     return h;
   }
 
@@ -2436,7 +2455,7 @@ body::before { background: var(--bg); }
     var p = $('wcPanel'); if (p) p.innerHTML = panelHTML();
     var t = $('totalBox'); if (t) t.innerHTML = totalHTML();
     var pb = $('pubBanner'); if (pb && document.activeElement && document.activeElement.id !== 'excNote') pb.innerHTML = pubBannerHTML();
-    prios().forEach(function (pr, i) { var ra = $('ra' + i); if (ra) ra.textContent = 'Read as: ' + readAs(pr); var w = $('wv' + i); if (w) w.textContent = pr.weight + '%'; });
+    prios().forEach(function (pr, i) { var ra = $('ra' + i); if (ra) ra.textContent = 'Read as: ' + readAs(pr); var nw = $('nw' + i); if (nw) nw.innerHTML = noteWarnHTML(pr); var w = $('wv' + i); if (w) w.textContent = pr.weight + '%'; });
   }
 
   /* cascade */
