@@ -4,7 +4,7 @@
   var DATA = WP.generateData();
   var sum = WP.sum;
 
-  var S = { role: 'rm', sArea: null, sZone: null, sTa: null, sDa: null, at: null, showWk: false, tab: 'home', region: 'mkc', day: 2, prio: null, zone: null, ta: null, open: {}, prios: {}, uid: 10, wk: 1, acc: {}, accRole: 'zs', accArea: null, accEdit: null, accErr: {}, tu: null, tlevel: 'area', rvArea: null, rvZone: null, wkPrios: {}, wkDprios: {}, wkPub: {}, toast: null, plans: {}, edit: false, editTa: null, whatif: null, level: 'region', err: {} };
+  var S = { role: 'rm', sArea: null, sZone: null, sTa: null, sDa: null, at: null, showWk: false, tab: 'home', region: 'mkc', day: 2, prio: null, zone: null, ta: null, open: {}, prios: {}, uid: 10, wk: 1, acc: {}, accRole: 'zs', accArea: null, accEdit: null, accErr: {}, tu: null, tlevel: 'area', rvArea: null, rvZone: null, wkPrios: {}, wkDprios: {}, wkPub: {}, wkPubSnap: {}, wkExc: {}, fixedHrs: {}, support: {}, done: {}, acts: {}, closed: {}, toast: null, plans: {}, edit: false, editTa: null, whatif: null, level: 'region', err: {} };
   S.dprios = {};
   DATA.regions.forEach(function (r) { S.prios[r.id] = WP.defaultPriorities(r.id); S.dprios[r.id] = WP.defaultDukaPriorities(r.id); });
   function dprios(regId) { return S.dprios[regId || S.region]; }
@@ -141,9 +141,11 @@
   function pIndex(id) { var l = prios(); for (var i = 0; i < l.length; i++) if (l[i].id === id) return i; return 0; }
 
   var cache = {};
+  /* S04: hours per TA this week already taken by fixed duties (training, meetings, travel) */
+  function fixedH(regId) { return +(S.fixedHrs[regId || S.region] || 0); }
   function comp(regId) {
-    var zw = zoneWeights(regId), dzw = zoneWeights(regId, 'duka'), key = regId + '|' + S.day + '|' + JSON.stringify(S.prios[regId]) + '|' + JSON.stringify(S.dprios[regId]) + '|' + JSON.stringify(zw) + '|' + JSON.stringify(dzw);
-    if (!cache[key]) { var k = Object.keys(cache); if (k.length > 40) cache = {}; cache[key] = WP.computeRegion(DATA.byId[regId], S.prios[regId], S.day, { zoneWeights: zw, duka: S.dprios[regId], dukaZoneWeights: dzw }); }
+    var zw = zoneWeights(regId), dzw = zoneWeights(regId, 'duka'), key = regId + '|' + S.day + '|' + JSON.stringify(S.prios[regId]) + '|' + JSON.stringify(S.dprios[regId]) + '|' + JSON.stringify(zw) + '|' + JSON.stringify(dzw) + '|' + fixedH(regId);
+    if (!cache[key]) { var k = Object.keys(cache); if (k.length > 40) cache = {}; cache[key] = WP.computeRegion(DATA.byId[regId], S.prios[regId], S.day, { zoneWeights: zw, duka: S.dprios[regId], dukaZoneWeights: dzw, fixedHours: fixedH(regId) }); }
     return cache[key];
   }
 
@@ -242,7 +244,7 @@
       cov += it.weight * c; recCov += it.weight * rc;
       rows.push({ it: it, rec: rec, now: now, need: need, cover: c, recCover: rc });
       var lack = Math.max(0, need - now), hrs = M[it.p.metric].hrs;
-      if (need > 0.05 && now < rec - 0.05 && now < need - 0.25) flags.push({ level: 'warn', text: it.p.title + ': ' + fmtH(now) + ' h planned against ' + fmtH(need) + ' h the target needs. About ' + withUnit(it.p.metric, lack / hrs) + ' would not get done' + (it.overdue ? ', and its deadline has already passed' : '') + '.' });
+      if (need > 0.05 && now < need - 0.01) flags.push({ level: 'warn', text: it.p.title + ': ' + fmtH(now) + ' h planned against ' + fmtH(need) + ' h the target needs (' + Math.round(Math.min(1, now / need) * 100) + '% covered). About ' + withUnit(it.p.metric, lack / hrs) + ' would not get done' + (it.overdue ? ', and its deadline has already passed' : '') + '.' });
       else if (need > 0.05 && now > need + 0.3) flags.push({ level: 'info', text: it.p.title + ': ' + fmtH(now) + ' h planned is more than the ' + fmtH(need) + ' h the target needs.' });
     });
     var used = sum(days, dayHours), cap = sum(days, function (d) { return d.cap; });
@@ -338,7 +340,7 @@
   }
 
   function panelHTML() {
-    var reg = region(), l = prios(), wc = WP.weekCheck(reg, l), nc = WP.normCheck(reg, l);
+    var reg = region(), l = prios(), wc = WP.weekCheck(reg, l, fixedH()), nc = WP.normCheck(reg, l);
     var total = sum(l, function (p) { return p.weight; });
     var h = '<div class="wc">';
     wc.items.forEach(function (it, i) {
@@ -351,8 +353,8 @@
         '<div class="wcnums"><span>Budget <b class="num">' + it.budget.toFixed(1) + ' h</b></span><span>Work needs <b class="num">' + it.needH.toFixed(1) + ' h</b></span></div>' +
         '<div><span class="chip ' + ST[st][1] + '">' + fit + '</span> <span class="sub">' + esc(det) + '</span></div></div>';
     });
-    h += '</div><p class="sub" style="margin-top:8px">Average TA: ' + WP.WEEK_HOURS + ' productive hours a week. The priorities need <b>' + wc.totalNeed.toFixed(1) + ' h</b> in total' +
-      (wc.totalNeed > WP.WEEK_HOURS + 0.05 ? ', which is <b>' + (wc.totalNeed - WP.WEEK_HOURS).toFixed(1) + ' h more than a week holds</b>. Lower a target or move weight.' : ', leaving about <b>' + (WP.WEEK_HOURS - wc.totalNeed).toFixed(1) + ' h</b> free. There is room for another priority.') + '</p>';
+    h += '</div><p class="sub" style="margin-top:8px">Average TA: ' + fmtH(wc.hours) + ' productive hours this week' + (fixedH() ? ' after ' + fixedH() + ' h of fixed duties' : '') + '. The priorities need <b>' + wc.totalNeed.toFixed(1) + ' h</b> in total' +
+      (wc.totalNeed > wc.hours + 0.05 ? ', which is <b>' + (wc.totalNeed - wc.hours).toFixed(1) + ' h more than a week holds</b>. Lower a target or move weight.' : ', leaving about <b>' + (wc.hours - wc.totalNeed).toFixed(1) + ' h</b> free. There is room for another priority.') + '</p>';
     nc.forEach(function (n) {
       var p = pById(n.pid), bad = n.ratio > 1.5 || n.ratio < 0.67;
       h += '<p class="note ' + (bad ? 'warn' : '') + '" style="margin-top:8px">Daily norm for “' + esc(p.title) + '”: ' + n.norm + ' a day over 5 days is ' + n.implied + ' ' + unitOf(p.metric) + ' a week, and the target needs about ' + n.needUnits.toFixed(1) + ' per TA. ' +
@@ -367,14 +369,45 @@
     return '<span class="total ' + (t === 100 ? 'good' : 'bad') + '">Weights total ' + t + '%' + (t === 100 ? '' : ' (must be 100)') + '</span>';
   }
 
+  /* S01/S04: what stops a week being published. Blockers can never be published; overload and contradictory
+     norms can, but only with a recorded exception that says how the gap will be closed. */
+  function setsSig() { return JSON.stringify([prios(), dpriosWk(), fixedH()]); }
+  function publishCheck() {
+    var l = prios(), dl = dpriosWk(), block = [], needExc = [];
+    var ttot = sum(l, function (p) { return p.weight; }), dtot = sum(dl, function (p) { return p.weight; });
+    if (ttot !== 100) block.push('TA weights total ' + ttot + '%. They must total 100.');
+    if (dl.length && dtot !== 100) block.push('Duka weights total ' + dtot + '%. They must total 100.');
+    var nopil = l.concat(dl).filter(function (p) { return !p.pillar || !WP.PILLARS[p.pillar]; }).length;
+    if (nopil) block.push(nopil + ' priorit' + (nopil === 1 ? 'y has' : 'ies have') + ' no pillar.');
+    var wc = WP.weekCheck(region(), l, fixedH());
+    if (wc.totalNeed > wc.hours + 0.05) needExc.push('The TA priorities need ' + wc.totalNeed.toFixed(1) + ' h against ' + fmtH(wc.hours) + ' h available: ' + (wc.totalNeed - wc.hours).toFixed(1) + ' h short. Reweighting cannot create that time.');
+    WP.normCheck(region(), l).forEach(function (n) { if (n.ratio > 1.5 || n.ratio < 0.67) needExc.push('The daily norm for “' + pById(n.pid).title + '” (' + n.implied + ' a week) contradicts the target (about ' + n.needUnits.toFixed(1) + ' per TA).'); });
+    return { block: block, needExc: needExc };
+  }
+  function pubBannerHTML() {
+    var k = wkKey(), pub = !!S.wkPub[k], snap = S.wkPubSnap[k], chk = publishCheck(), exc = S.wkExc[k] || '';
+    var changed = pub && snap && snap.sig !== setsSig();
+    var ver = snap ? snap.v : 0;
+    var chipT = !pub ? 'Draft' : changed ? 'Changed since publishing' : 'Published' + (ver > 1 ? ' · version ' + ver : '');
+    var msg = !pub ? 'Not visible to the team yet.' : changed ? 'The team still sees version ' + ver + '. Republish to send your changes; staff then accept their plans again.' : 'Sent to ACs, ZSs, TAs and Duka Assistants for the week of ' + wkLabel(S.wk) + '.';
+    var h = '<div class="banner ' + (pub && !changed ? 'active' : 'pending') + '" style="margin-top:12px"><div class="bhead"><span class="chip ' + (pub && !changed ? 'c-done' : 'c-slip') + '">' + chipT + '</span><span class="sub">' + esc(msg) + '</span></div><div class="bact">' +
+      (pub && !changed ? '<button class="btn small" data-act="unpublish">Unpublish</button>' : '<button class="btn solid small" data-act="publish"' + (chk.block.length || (chk.needExc.length && !exc.trim()) ? ' disabled' : '') + '>' + (pub ? 'Republish' : 'Publish to the team') + '</button>') + '</div></div>';
+    if (chk.block.length) h += '<ul class="flags">' + chk.block.map(function (t) { return '<li>' + esc(t) + ' Publishing is blocked until this is fixed.</li>'; }).join('') + '</ul>';
+    if (chk.needExc.length) {
+      h += '<div class="panel" style="margin-top:10px;border-left:4px solid var(--s-behind)"><h3>This week does not fit</h3><ul class="flags">' + chk.needExc.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>' +
+        '<p class="sub" style="margin:8px 0 6px">Fix the targets or norms, or record why you are publishing anyway and how the gap will be closed (extra staff, a later deadline, a lower target next week). The team sees this note.</p>' +
+        '<label class="sr" for="excNote">Exception</label><textarea id="excNote" rows="2" placeholder="For example: 2 relief TAs join Coast on Wednesday; the rest of the enrolment gap moves to next week.">' + esc(exc) + '</textarea></div>';
+    }
+    if (snap && snap.log && snap.log.length) h += '<p class="sub" style="margin-top:6px"><b>Versions:</b> ' + snap.log.map(esc).join(' · ') + '</p>';
+    return h;
+  }
   function viewPriorities() {
     var reg = region(), l = prios();
     var ro = S.wk === 0 || S.role !== 'rm', pub = !!S.wkPub[wkKey()];
-    var dtot = sum(dpriosWk(), function (p) { return p.weight; }), ttot = sum(l, function (p) { return p.weight; }), nopil = l.concat(dpriosWk()).filter(function (p) { return !p.pillar || !WP.PILLARS[p.pillar]; }).length;
     var banner = S.wk === 1 ? '' : S.wk === 0 ? '<div class="banner active" style="margin-top:12px"><div class="bhead"><span class="chip c-done">Closed</span><span class="sub">Published and closed. Read only.</span></div></div>' :
-      '<div class="banner ' + (pub ? 'active' : 'pending') + '" style="margin-top:12px"><div class="bhead"><span class="chip ' + (pub ? 'c-done' : 'c-slip') + '">' + (pub ? 'Published' : 'Draft') + '</span><span class="sub">' + (pub ? 'Sent to ACs, ZSs, TAs and Duka Assistants for the week of ' + wkLabel(S.wk) + '. You can still change it before the week starts.' : 'Not visible to the team yet. Publish when both sets of weights total 100 and every priority has a pillar.' + (ttot !== 100 ? ' TA weights total ' + ttot + '%.' : '') + (dtot !== 100 ? ' Duka weights total ' + dtot + '%.' : '') + (nopil ? ' ' + nopil + ' priorit' + (nopil === 1 ? 'y has' : 'ies have') + ' no pillar.' : '')) + '</span></div><div class="bact">' + (pub ? '<button class="btn small" data-act="unpublish">Unpublish</button>' : '<button class="btn solid small" data-act="publish"' + (ttot !== 100 || dtot !== 100 || nopil ? ' disabled' : '') + '>Publish to the team</button>') + '</div></div>';
+      '<div id="pubBanner">' + pubBannerHTML() + '</div>';
     if (S.role !== 'rm') banner = '<div class="banner active" style="margin-top:12px"><div class="bhead"><span class="chip c-on">Set by the RM</span><span class="sub">' + (S.role === 'ta' ? 'Read only for you. Your plan is on My week, where you can accept it or change it for your ZS to approve.' : S.role === 'da' ? 'Read only for you. Your duka plan is on My week.' : 'Read only for you. Accept them or change the time split for your ' + (S.role === 'ac' ? 'area' : 'zone') + ' above.') + '</span></div>' + (S.role === 'ta' || S.role === 'da' ? '<div class="bact"><button class="btn small solid" data-tab="home">My week</button></div>' : '') + '</div>';
-    var h = '<div class="top-row"><h2 style="font-size:20px">Priorities set by ' + esc(reg.rm) + ' for the week of ' + WEEKS[S.wk][0] + ' 2026</h2>' + banner +
+    var h = '<div class="top-row"><h2 style="font-size:20px">Priorities set by ' + esc(reg.rm) + ' for the week of ' + WEEKS[S.wk][0] + ' 2026</h2>' + banner + fixedHrsHTML() +
       '<p class="sub" style="margin-top:4px">' + (S.role === 'rm' ? 'Change a target, deadline or weight. Everything else recalculates. In the full tool the RM types the sentence and the structure below is read from it; here you set the numbers.' : 'These are the priorities your RM published. Each has a pillar, a target, a deadline and a weight. The right-hand column says what is asked of each level.') + '</p></div>' +
       '<fieldset' + (ro ? ' disabled' : '') + ' style="border:0;padding:0;margin:0;min-width:0"><div class="split sec"><div style="display:flex;flex-direction:column;gap:14px" id="editors">';
     l.forEach(function (p, i) { h += editorCard(p, i, l.length); });
@@ -396,6 +429,7 @@
   function refreshLive() {
     var p = $('wcPanel'); if (p) p.innerHTML = panelHTML();
     var t = $('totalBox'); if (t) t.innerHTML = totalHTML();
+    var pb = $('pubBanner'); if (pb && document.activeElement && document.activeElement.id !== 'excNote') pb.innerHTML = pubBannerHTML();
     prios().forEach(function (pr, i) { var ra = $('ra' + i); if (ra) ra.textContent = 'Read as: ' + readAs(pr); var w = $('wv' + i); if (w) w.textContent = pr.weight + '%'; });
   }
 
@@ -502,7 +536,7 @@
         '<p><b>Reason:</b> ' + esc(p.reason) + '</p>' +
         '<p class="sub">' + (cut.length ? 'Less time on ' + cut.map(function (x) { return esc(x.it.p.title) + ' (' + fmtH(x.rec) + ' → ' + fmtH(x.now) + ' h)'; }).join(', ') + '. ' : '') + (more.length ? 'More time on ' + more.map(function (x) { return esc(x.it.p.title) + ' (' + fmtH(x.rec) + ' → ' + fmtH(x.now) + ' h)'; }).join(', ') + '. ' : '') + 'Coverage of the RM’s targets goes from ' + Math.round(im.recCov) + ' to ' + Math.round(im.cov) + '.</p>';
       if (im.flags.length) h += '<ul class="flags">' + im.flags.map(function (f) { return '<li class="' + f.level + '">' + esc(f.text) + '</li>'; }).join('') + '</ul>';
-      h += '<div class="arow"><button class="btn solid small" data-act="approve" data-id="' + p.taId + '">Approve</button><label class="sr" for="cm' + p.taId + '">Comment</label><input type="text" id="cm' + p.taId + '" placeholder="Comment (needed to return it)" data-cm="' + p.taId + '" value="' + esc(p.draftComment || '') + '"><button class="btn small" data-act="return" data-id="' + p.taId + '">Return</button><button class="btn small" data-act="plan" data-id="' + p.taId + '">Open plan</button></div>';
+      h += '<div class="arow"><button class="btn solid small" data-act="approve" data-id="' + p.taId + '">Approve</button><label class="sr" for="cm' + p.taId + '">Comment</label><input type="text" id="cm' + p.taId + '" placeholder="Comment (needed to return it; shown to them either way)" data-cm="' + p.taId + '" value="' + esc(p.draftComment || '') + '"><button class="btn small" data-act="return" data-id="' + p.taId + '">Return</button><button class="btn small" data-act="plan" data-id="' + p.taId + '">Open plan</button></div>';
       if (S.err[p.taId]) h += '<p class="note warn" role="alert" style="margin-top:6px">' + esc(S.err[p.taId]) + '</p>';
       h += '</div>';
     });
@@ -648,7 +682,8 @@
       h += '<p class="note" style="margin-top:12px"><b>' + esc(p.title) + '</b> is already met. Its ' + bi.released.toFixed(1) + ' h are already shared among the others, so the plan above is the “after” picture.</p></div>';
       return h;
     }
-    var w = WP.planTA(r, l, S.day, { met: pid }), wi = w.items;
+    var lEff = r.localWeights ? l.map(function (q, i) { var c = copyOf(q); c.weight = r.localWeights[i]; return c; }) : l;
+    var w = WP.planTA(r, lEff, S.day, { met: pid, fixedHours: fixedH() }), wi = w.items;
     var others = [];
     wi.forEach(function (it, i) { if (i !== idx && !it.met) { var dh = it.alloc - base.items[i].alloc; others.push({ it: it, dh: dh, bud: it.budget - base.items[i].budget }); } });
     var moved = bi.alloc;
@@ -707,7 +742,7 @@
       msg = 'You have changes that have not been sent. The plan is not active.';
       btns = '<button class="btn solid" data-act="editStart">Continue editing</button> <button class="btn" data-act="useRec">Discard changes</button>';
     } else if (plan.status === 'active') {
-      msg = (plan.approvedBy ? 'Approved by ' + plan.approvedBy + '. ' : 'You accepted the recommended plan. ') + 'This is the plan you work to. Changing it needs ' + zs + '’s approval again.';
+      msg = (plan.approvedBy ? 'Approved by ' + plan.approvedBy + (plan.approveComment ? ', who wrote: “' + plan.approveComment + '”' : '') + '. ' : 'You accepted the recommended plan. ') + 'This is the plan you work to. Changing it needs ' + zs + '’s approval again.';
       btns = '<button class="btn" data-act="editStart">Edit plan</button>';
     } else if (plan.status === 'pending') {
       msg = 'Sent to ' + zs + '. It is not active until approved.';
@@ -727,7 +762,7 @@
         var title = b.pid === 'ageing' ? 'Ageing check-ins' : (b.title || pById(b.pid).title);
         h += '<div class="block' + (b.edited || b.added ? ' edited' : '') + '"><div class="meta"><span><b>' + esc(title) + '</b> · ' + b.part + (b.overdue ? ' · <span class="todo">deadline passed</span>' : '') + (b.added ? ' · added by you' : b.edited ? ' · edited' : '') + '</span><span class="num">' + fmtH(b.hours) + ' h</span></div><div class="act">' + esc(b.text) + '</div>' + (b.metric === 'clients' || b.metric === 'groups' ? farmLink('Farm Planner for these visits') : '');
         var why = b.reasons.join(' · ');
-        if ((b.edited || b.added) && b.metric) why = 'At ' + fmtH(b.hours) + ' h this block covers about ' + withUnit(b.metric, b.hours / M[b.metric].hrs) + (b.edited ? '. The amounts in the sentence above are for the recommended ' + fmtH(b.rec) + ' h.' : '.');
+        if ((b.edited || b.added) && b.metric) why = 'Changed from the recommended ' + fmtH(b.rec || 0) + ' h to ' + fmtH(b.hours) + ' h; the sentence above is for the new time.' + (M[b.metric].unit !== 'KES' && b.hours + 1e-9 < M[b.metric].hrs ? ' This is less than one ' + M[b.metric].unit.replace(/s$/, '') + ' needs (' + fmtH(M[b.metric].hrs) + ' h).' : '');
         h += '<div class="why">' + esc(why) + '</div>';
         if (editing) {
           h += '<div class="bctl"><button class="btn small" data-act="bminus" data-b="' + b.bid + '" aria-label="Less time"' + (b.hours <= 0.25 ? ' disabled' : '') + '>−15 min</button><button class="btn small" data-act="bplus" data-b="' + b.bid + '" aria-label="More time"' + (used + 0.25 > day.cap + 1e-9 ? ' disabled' : '') + '>+15 min</button><label class="sr" for="mv' + b.bid + '">Move to day</label><select id="mv' + b.bid + '" data-move="' + b.bid + '">';
@@ -836,8 +871,8 @@
   /* scorecards: one card per priority at every level, with the score building through the week */
   var rvDay = {};
   function resDay(d) {
-    var key = S.region + '|' + d + '|' + JSON.stringify(S.prios[S.region]) + '|' + JSON.stringify(dprios());
-    if (!rvDay[key]) { var k = Object.keys(rvDay); if (k.length > 40) rvDay = {}; rvDay[key] = WP.computeRegion(region(), S.prios[S.region], d, { duka: dprios() }); }
+    var key = S.region + '|' + d + '|' + JSON.stringify(S.prios[S.region]) + '|' + JSON.stringify(dprios()) + '|' + fixedH();
+    if (!rvDay[key]) { var k = Object.keys(rvDay); if (k.length > 40) rvDay = {}; rvDay[key] = WP.computeRegion(region(), S.prios[S.region], d, { duka: dprios(), fixedHours: fixedH() }); }
     return rvDay[key];
   }
   var SC_LABEL = { on: 'On track', slip: 'Slipping', behind: 'Behind', critical: 'Well behind' };
@@ -1128,7 +1163,12 @@
     var reg = region(), dk = ACC_SET === 'duka', l = accList(), isArea = !!unit.zones, ids = isArea ? idsOf(unit.zones) : unit.tas.map(function (t) { return t.id; });
     var acc = getAcc(unit.id), ap = approverOf(unit), editing = S.accEdit === eKey(unit.id) && !!acc.draft, sa = ' data-set="' + ACC_SET + '"';
     var res = comp(S.region), rows = dk ? dasUnder(unit).map(function (o) { return res.byDA[o.id]; }) : ids.map(function (id) { return res.byTA[id]; }), fo = WP.focusOf(rows, l);
-    var cur = acc.status === 'active' && acc.weights ? acc.weights : l.map(function (p) { return p.weight; });
+    // S02: the weights the plans actually use, and where they come from: the unit's own approved split,
+    // else (for a zone) its area's approved split, else the RM's
+    var aAcc = !isArea ? peekAcc(unit.areaId) : null, inh = aAcc && aAcc.status === 'active' && aAcc.weights ? aAcc.weights : null;
+    var own = acc.status === 'active' && acc.weights ? acc.weights : null;
+    var cur = own || inh || l.map(function (p) { return p.weight; });
+    var curSrc = own ? 'this ' + (isArea ? 'area' : 'zone') + '’s approved split' : inh ? 'the area’s approved split' : 'the RM’s weights';
     var show = editing ? acc.draft : (acc.status === 'pending' || acc.status === 'returned') ? acc.proposed : cur;
     var st = editing ? 'Editing' : acc.status === 'proposed' ? 'Not accepted' : acc.status === 'active' ? (acc.weights ? 'Modified' : 'Accepted') : acc.status === 'pending' ? 'Waiting for ' + (ap.role === 'rm' ? 'RM' : 'AC') : PLAN_LABEL[acc.status][0];
     var cls = editing ? 'c-slip' : acc.status === 'proposed' ? 'c-on' : PLAN_LABEL[acc.status][1];
@@ -1141,7 +1181,7 @@
     var h = '<div class="panel' + (dk ? ' sec' : '') + '"><h3>' + (dk ? 'Duka priorities for ' : 'TA priorities for ') + esc(unit.name) + ' · ' + esc(ownerOf(unit)) + '</h3><p class="sub" style="margin-bottom:10px">' + (dk ? rows.length + ' Duka Assistants. Weights decide how a Duka Assistant’s time is split between the duka priorities.' : ids.length + ' TAs. Weights decide how a TA’s time is split between the priorities.') + ' You can move each weight by up to 20 points. Targets and deadlines stay the RM’s, and scores are still measured against the RM’s weights.</p>';
     h += '<div class="banner ' + (editing ? 'pending' : acc.status) + '"><div class="bhead"><span class="chip ' + cls + '">' + st + '</span><span class="sub">' + esc(msg) + '</span></div><div class="bact">' + btns + '</div></div>';
     if (S.accErr[eKey(unit.id)]) h += '<p class="note warn" role="alert" style="margin-top:10px">' + esc(S.accErr[eKey(unit.id)]) + '</p>';
-    h += '<div class="scroll" style="margin-top:12px"><table><thead><tr><th>Priority</th><th class="r">RM’s weight</th><th>Where the unit stands</th><th class="r">Time the data calls for</th><th class="r">' + (editing ? 'Your weight' : (acc.status === 'pending' || acc.status === 'returned') ? 'Proposed' : 'Weight in use') + '</th></tr></thead><tbody>';
+    h += '<div class="scroll" style="margin-top:12px"><table><thead><tr><th>Priority</th><th class="r">RM’s weight</th><th>Where the unit stands</th><th class="r">Time the data calls for</th><th class="r">' + (editing ? 'Your weight' : (acc.status === 'pending' || acc.status === 'returned') ? 'Proposed' : 'Weight in use<br><span class="muted" style="text-transform:none;letter-spacing:0;font-weight:400">from ' + curSrc + '</span>') + '</th></tr></thead><tbody>';
     l.forEach(function (p, i) {
       var sc = scoreAt(ids, p, S.day), sst = statusFromScore(sc), it = fo.items[i];
       h += '<tr><td>' + esc(p.title) + '<div class="muted" style="font-size:12px">' + esc(targetText(p)) + '</div></td><td class="r n">' + p.weight + '%</td><td><span class="chip ' + ST[sst][1] + '">' + SC_LABEL[sst] + '</span> <span class="num">' + Math.round(sc) + '</span></td><td class="r n">' + (it.share == null ? '–' : Math.round(it.share) + '%') + '</td><td class="r n">' +
@@ -1365,7 +1405,7 @@
     if (!days.length) return '<p class="empty">The week is over, so there is nothing left to plan.</p>';
     return days.map(function (dd, i) {
       var inner = dd.blocks.length ? dd.blocks.map(function (b) { return '<li><span class="bh num">' + fmtH(b.hours) + ' h</span><span>' + esc(b.text) + (b.metric === 'clients' || b.metric === 'groups' ? '<br>' + farmLink('Farm Planner for these visits') : '') + '</span></li>'; }).join('') : '<li class="muted">Nothing planned.</li>';
-      return '<details class="dayd"' + (i === 0 ? ' open' : '') + '><summary><b>' + DAYS_LONG[dd.i] + '</b> <span class="muted">' + dd.date + ' · ' + fmtH(dd.used) + ' of ' + dd.cap + ' h</span></summary><ul class="blocks">' + inner + '</ul></details>';
+      return '<details class="dayd"' + (i === 0 ? ' open' : '') + '><summary><b>' + DAYS_LONG[dd.i] + '</b> <span class="muted">' + dd.date + ' · ' + fmtH(dayHours(dd)) + ' of ' + fmtH(dd.cap) + ' h</span></summary><ul class="blocks">' + inner + '</ul></details>';
     }).join('');
   }
   function territoryHome(t) {
@@ -1417,11 +1457,27 @@
     });
     return h + '</div></section>';
   }
+  /* what the team sees for a future week: the version the RM published, never the RM's unpublished edits */
+  function pubSnapHTML(snap) {
+    if (!snap) return '';
+    function table(l, title) {
+      return '<div class="panel sec"><h3>' + title + '</h3><div class="scroll" style="margin-top:8px"><table><thead><tr><th>Priority</th><th>Pillar</th><th>Target</th><th class="r">Weight</th></tr></thead><tbody>' +
+        l.map(function (p) { return '<tr><td><b>' + esc(p.title) + '</b><div class="muted" style="font-size:13px">' + esc(p.text) + '</div></td><td>' + pTag(p) + esc(WP.PILLARS[WP.pillarOfP(p)].label) + '</td><td>' + esc(targetText(p)) + '</td><td class="r n">' + p.weight + '%</td></tr>'; }).join('') + '</tbody></table></div></div>';
+    }
+    return '<div class="banner active" style="margin-top:12px"><div class="bhead"><span class="chip c-done">Published · version ' + snap.v + '</span><span class="sub">Set by ' + esc(region().rm) + ' for the week of ' + wkLabel(S.wk) + '. Read only.</span></div></div>' +
+      (snap.exc ? '<p class="note warn" style="margin-top:10px"><b>The RM published this week over capacity:</b> ' + esc(snap.exc) + '</p>' : '') +
+      table(snap.ta, 'TA priorities') + (snap.duka && snap.duka.length ? table(snap.duka, 'Duka priorities') : '');
+  }
+  function fixedHrsHTML() {
+    if (S.role !== 'rm' || S.wk === 0) return '';
+    return '<div class="panel sec fixedh"><label class="field" style="flex-direction:row;align-items:center;gap:12px;flex-wrap:wrap"><span style="text-transform:none;letter-spacing:0;font-size:15px;color:var(--ink)"><b>Fixed duties this week</b>: hours per TA already taken by training, meetings or travel</span>' +
+      '<input type="number" id="fixedHrsIn" min="0" max="30" step="1" value="' + fixedH() + '" style="width:90px"> <span class="sub">of ' + WP.WEEK_HOURS + ' h. Plans share out only what is left: ' + fmtH(WP.WEEK_HOURS - fixedH()) + ' h.</span></label></div>';
+  }
   function planWeekHTML() {
     var k = wkKey(), from = prevSets(S.wk), pub = !!S.wkPub[k];
     if (S.role !== 'rm') {
       if (!pub) return '<div class="panel sec"><h3>Not published yet</h3><p class="sub" style="margin-top:6px">' + esc(region().rm) + ' has not published the priorities for the week of ' + wkLabel(S.wk) + '. They will appear here once published.</p></div>';
-      return viewPriorities() + dukaSetHTML();
+      return pubSnapHTML(S.wkPubSnap[wkKey()]) || (viewPriorities() + dukaSetHTML());
     }
     if (!wkStarted(S.wk)) return '<div class="panel sec startwk"><h3>Plan the week of ' + wkLabel(S.wk) + '</h3><p class="sub" style="margin:6px 0 14px">Start from the priorities you set for the week of ' + esc(from[2]) + ', then change what you need. Nothing reaches the team until you publish.</p>' +
       '<div class="planhd"><button class="btn solid" data-act="wkStart">Copy the week of ' + esc(from[2]) + '</button><button class="btn" data-act="wkStartDefault">Start from the region’s usual priorities</button></div></div>';
@@ -1459,7 +1515,7 @@
   function ents(o) { return Object.keys(o || {}).map(function (k) { return { k: k, v: o[k] }; }); }
   function unents(l) { var o = {}; (l || []).forEach(function (e) { o[e.k] = e.v; }); return o; }
   function docData(path) {
-    if (path === 'wp/plan') return { v: 1, prios: ents(S.prios), dprios: ents(S.dprios), wkPrios: ents(S.wkPrios), wkDprios: ents(S.wkDprios), wkPub: ents(S.wkPub), acc: ents(S.acc) };
+    if (path === 'wp/plan') return { v: 1, prios: ents(S.prios), dprios: ents(S.dprios), wkPrios: ents(S.wkPrios), wkDprios: ents(S.wkDprios), wkPub: ents(S.wkPub), wkPubSnap: ents(S.wkPubSnap), wkExc: ents(S.wkExc), fixedHrs: ents(S.fixedHrs), acc: ents(S.acc), support: ents(S.support), done: ents(S.done), acts: ents(S.acts), closed: ents(S.closed) };
     var out = [];
     Object.keys(S.plans).forEach(function (k) { var pl = S.plans[k]; if (pl.status === 'proposed' && !pl.days && !pl.log.length) return; var c = copyOf(pl); delete c.snap; out.push({ k: k, v: c }); });
     return { v: 1, plans: out };
@@ -1468,7 +1524,8 @@
     if (path === 'wp/plan') {
       var pr = unents(d.prios), dp = unents(d.dprios);
       Object.keys(pr).forEach(function (r) { S.prios[r] = pr[r]; }); Object.keys(dp).forEach(function (r) { S.dprios[r] = dp[r]; });
-      S.wkPrios = unents(d.wkPrios); S.wkDprios = unents(d.wkDprios); S.wkPub = unents(d.wkPub); S.acc = unents(d.acc);
+      S.wkPrios = unents(d.wkPrios); S.wkDprios = unents(d.wkDprios); S.wkPub = unents(d.wkPub); S.wkPubSnap = unents(d.wkPubSnap); S.wkExc = unents(d.wkExc); S.fixedHrs = unents(d.fixedHrs); S.acc = unents(d.acc);
+      S.support = unents(d.support); S.done = unents(d.done); S.acts = unents(d.acts); S.closed = unents(d.closed);
     } else S.plans = unents(d.plans);
   }
   function saveState(st) {
@@ -1659,7 +1716,15 @@
     }
     if (act === 'unpublish') { S.wkPub[wkKey()] = false; toast('Unpublished. The team no longer sees the week of ' + wkLabel(S.wk) + '.'); return render(); }
     if (act === 'goPriosWk') { S.tab = 'priorities'; return render(); }
-    if (act === 'publish') { S.wkPub[wkKey()] = true; toast('Published the week of ' + wkLabel(S.wk) + ' to ACs, ZSs, TAs and Duka Assistants.'); return render(); }
+    if (act === 'publish') {
+      var pk = wkKey(), pc = publishCheck();
+      if (pc.block.length) { toast(pc.block[0] + ' Publishing is blocked.'); return render(); }
+      if (pc.needExc.length && !(S.wkExc[pk] || '').trim()) { toast('This week does not fit. Record why you are publishing anyway first.'); return render(); }
+      var old = S.wkPubSnap[pk], v = old ? old.v + 1 : 1, stamp = new Date().toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+      S.wkPubSnap[pk] = { v: v, sig: setsSig(), ta: JSON.parse(JSON.stringify(prios())), duka: JSON.parse(JSON.stringify(dpriosWk())), exc: (S.wkExc[pk] || '').trim(),
+        log: (old && old.log || []).concat(['v' + v + ' published ' + stamp + (pc.needExc.length ? ' with an exception' : '')]) };
+      S.wkPub[pk] = true; toast((v > 1 ? 'Republished' : 'Published') + ' the week of ' + wkLabel(S.wk) + (v > 1 ? ' as version ' + v + '.' : ' to ACs, ZSs, TAs and Duka Assistants.')); return render();
+    }
     if (act === 'tuset') { S.tu = b.dataset.id || null; if (S.tu && DATA.byId[S.tu] && !DATA.byId[S.tu].zones && !DATA.byId[S.tu].tas) S.zone = DATA.byId[S.tu].zoneId; return render(); }
     if (act === 'tlevel') { S.tlevel = b.dataset.id; return render(); }
     if (act === 'role') {
@@ -1733,7 +1798,8 @@
       else {
         var nh = fb.block.hours + (act === 'bplus' ? 0.25 : -0.25);
         if (nh < 0.25 || (act === 'bplus' && dayHours(fb.day) + 0.25 > fb.day.cap + 1e-9)) return;
-        fb.block.hours = nh; fb.block.edited = true; if (fb.block.metric) fb.block.units = nh / M[fb.block.metric].hrs;
+        fb.block.hours = nh; fb.block.edited = true;
+        if (fb.block.metric) { var mm = M[fb.block.metric]; fb.block.units = mm.unit === 'KES' ? nh / mm.hrs : Math.floor(nh / mm.hrs + 1e-9); fb.block.text = WP.blockText(DATA.byId[ta0], pById(fb.block.pid, setOf(ta0)), fb.block.units, fb.block.k || 0, rowOf(ta0).calcs[fb.block.pid]); }
       }
       S.err[ta0] = ''; return render();
     }
@@ -1749,7 +1815,7 @@
     if (act === 'approve' || act === 'return') {
       var tid = b.dataset.id; pl = peekPlan(tid); if (!pl) return;
       var zsn = DATA.byId[DATA.byId[tid].zoneId].zs;
-      if (act === 'approve') { pl.status = 'active'; pl.approvedBy = zsn; pl.log.push(zsn + ' approved it'); S.err[tid] = ''; toast('Approved ' + DATA.byId[tid].name + '’s plan.'); }
+      if (act === 'approve') { var acm = ($('cm' + tid) && $('cm' + tid).value || '').trim(); pl.status = 'active'; pl.approvedBy = zsn; pl.approveComment = acm; pl.log.push(zsn + ' approved it' + (acm ? ': “' + acm + '”' : '')); S.err[tid] = ''; toast('Approved ' + DATA.byId[tid].name + '’s plan.'); }
       else {
         var cm = ($('cm' + tid).value || '').trim();
         if (!cm) { S.err[tid] = 'Add a comment so the TA knows what to change.'; return render(); }
@@ -1775,6 +1841,7 @@
   }
 
   function onInput(e) {
+    if (e.target.id === 'excNote') { S.wkExc[wkKey()] = e.target.value; var pb0 = document.querySelector('#pubBanner [data-act=publish]'); if (pb0) pb0.disabled = !!(publishCheck().block.length || !e.target.value.trim()); return; }
     if (e.target.id === 'accReason') { var unitR = S.accRole === 'ac' ? S.accArea : S.zone; withSet(e.target.dataset.set || 'ta', function () { getAcc(unitR).reason = e.target.value; }); return; }
     if (e.target.dataset.acm) { withSet(e.target.dataset.set || 'ta', function () { var pa = peekAcc(e.target.dataset.acm); if (pa) pa.draftComment = e.target.value; }); return; }
     if (e.target.dataset.aw !== undefined) return;
@@ -1807,6 +1874,7 @@
     }
     if (t.dataset.aw !== undefined) { ACC_SET = t.dataset.set || 'ta'; var unitW = S.accRole === 'ac' ? S.accArea : S.zone, aw = getAcc(unitW); if (aw.draft) { aw.draft[+t.dataset.aw] = Math.max(0, Math.round(Number(t.value) || 0)); } return render(); }
     if (t.id === 'daySel') { leaveEdit(); S.day = +t.value; return render(); }
+    if (t.id === 'fixedHrsIn') { S.fixedHrs[S.region] = Math.max(0, Math.min(30, Math.round(+t.value || 0))); return render(); }
     if (t.id === 'roleSel') {
       leaveEdit(); var cu = curUnit(); S.role = t.value; S.at = null; S.accEdit = null; S.tu = null; S.rvArea = null; S.rvZone = null; S.level = 'region'; S.rlevel = null; S.tlevel = null; S.open = {};
       if (cu.zoneId) { S.sZone = cu.zoneId; S.sArea = cu.areaId; if (cu.role === 'DA') S.sDa = cu.id; else S.sTa = cu.id; } else if (cu.tas) { S.sZone = cu.id; S.sArea = cu.areaId; } else if (cu.zones) S.sArea = cu.id;

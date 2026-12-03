@@ -62,8 +62,8 @@
       also: { AC: ['Review the Healthy Path with your ZSs and agree an execution plan for each zone.', 'Check progress every morning and support the lagging zones first.'],
               ZS: ['Help each TA build a workplan and pick the clients and GLs to start with.', 'Review progress with every TA each day.'] },
       prios: [
-        P('p1', 'groups', 'Group enrolment', 'Reach 8% of our group target by Friday and 35% by 30 November. Every TA enrols at least 3 groups a day, starting with last season finishers and GLs already scoped.', 8, 4, 50, { norm: 3,
-          aud: { AC: 'Rank zones by gap and support the furthest behind first.', ZS: 'Sit with the TAs carrying most of the gap and fix their week.', TA: 'Enrol groups daily, finishers and scoped GLs first.' } }),
+        P('p1', 'groups', 'Group enrolment', 'Reach 8% of our group target by Friday and 35% by 30 November. Every TA enrols at least 1 group a day, starting with last season finishers and GLs already scoped.', 8, 4, 50, { norm: 1,
+          aud: { AC: 'Rank zones by gap and support the furthest behind first.', ZS: 'Sit with the TAs carrying most of the gap and fix their week.', TA: 'Enrol a group a day, finishers and scoped GLs first.' } }),
         P('p2', 'repaid', 'Repayment', 'Lift portfolio repayment to 66% by Friday. Chase the biggest arrears first.', 66, 4, 30, {
           aud: { AC: 'Watch zone repayment each morning.', ZS: 'Pair TAs with the biggest arrears for joint visits.', TA: 'Collect from the largest arrears first.' } }),
         P('p3', 'glcalls', 'GL validation calls', 'Finish 12 GL validation calls each by Wednesday 11am.', 12, 2, 20, {
@@ -410,7 +410,10 @@
     opts = opts || {};
     var days = [];
     for (var i = d + 1; i <= 5; i++) days.push(i);
-    var Hrem = sum(days, function (i) { return DAY_CAP[i]; });
+    // fixed duties (training, meetings, travel) come off every day before priorities share the rest
+    var capF = Math.max(0, Math.min(1, (WEEK_HOURS - (opts.fixedHours || 0)) / WEEK_HOURS));
+    var dayCap = function (di) { return Math.round(DAY_CAP[di] * capF * 4) / 4; };
+    var Hrem = sum(days, dayCap);
 
     var lane = !!row.isDA, inLane = function (p) { return ownedByDA(p.metric) === lane; };
     var wTA = sum(prios, function (p) { return inLane(p) ? p.weight : 0; }) || 100;
@@ -418,15 +421,18 @@
     var items = prios.map(function (p) {
       var c = row.calcs[p.id];
       var ask = opts.met === p.id ? 0 : c.ask;
-      var needH = hrsFor(p.metric, ask);
-      return { pid: p.id, p: p, weight: p.weight, ask: ask, needH: needH, met: needH < 0.05, daOwned: ownedByDA(p.metric), baseBudget: inLane(p) ? Hrem * p.weight / wTA : 0, budget: 0, alloc: 0, overdue: false };
+      // work happens in whole groups, calls, visits and SKUs; only KES amounts are continuous
+      var whole = METRICS[p.metric].unit !== 'KES', needUnits = whole ? (ask > 1e-6 ? Math.ceil(ask - 1e-6) : 0) : ask;
+      var needH = hrsFor(p.metric, needUnits);
+      return { pid: p.id, p: p, weight: p.weight, ask: ask, needUnits: needUnits, whole: whole, needH: needH, met: needH < 0.05, daOwned: ownedByDA(p.metric), baseBudget: inLane(p) ? Hrem * p.weight / wTA : 0, budget: 0, alloc: 0, overdue: false };
     });
 
     // 2. weights share the time, but only among priorities that still have work:
     //    when one is met, its hours go to the others in proportion to their weights
     var activeW = sum(items, function (it) { return it.met ? 0 : it.weight; });
     items.forEach(function (it) {
-      it.overdue = d > it.p.deadline && !it.met;
+      // the deadline is the end of its day; viewing up to that day or later means the work is overdue
+      it.overdue = d >= it.p.deadline && !it.met;
       it.budget = (!it.met && activeW > 0) ? Hrem * it.weight / activeW : 0;
       it.alloc = it.met ? 0 : Math.min(it.needH, it.budget);
     });
@@ -448,45 +454,81 @@
     });
     var free = Math.max(0, Hrem - sum(items, function (it) { return it.alloc; }));
 
-    // 4. time still left goes to groups nobody has contacted for six weeks, never to filler visits
-    var ageing = row.ta.groups.filter(function (g) { return g.lastContact >= AGEING_DAYS; }).sort(function (a, b) { return b.lastContact - a.lastContact; });
-    var ageH = Hrem > 0 ? Math.min(Math.floor(free * 4) / 4, ageing.length) : 0;
-    if (ageH < 0.5) ageH = 0;
-    free = Math.max(0, free - ageH);
+    // 4. schedule whole tasks into days. The deadline is a hard limit: a priority only gets days up to its
+    //    deadline (overdue work may use any remaining day and goes first). Each priority first gets up to its
+    //    weighted share, then spare capacity before the deadline tops it up. What cannot fit is reported.
+    var cap = {}; days.forEach(function (di) { cap[di] = dayCap(di); });
+    var placed = {}; // pid -> [{di, units}]
+    var order2 = items.filter(function (it) { return !it.met && it.needUnits > 1e-9; })
+      .sort(function (a, b) { return (b.overdue - a.overdue) || (a.p.deadline - b.p.deadline) || (b.weight - a.weight); });
+    function allowed(it) { return days.filter(function (di) { return it.overdue || di <= it.p.deadline; }); }
+    function place(it, units) {
+      var h = METRICS[it.p.metric].hrs, left = units, got = 0;
+      allowed(it).forEach(function (di) {
+        if (left <= 1e-9) return;
+        var n = it.whole ? Math.min(left, Math.floor((cap[di] + 1e-9) / h)) : Math.min(left, cap[di] / h);
+        if (n <= 1e-9) return;
+        cap[di] -= n * h; left -= n; got += n;
+        (placed[it.pid] = placed[it.pid] || []).push({ di: di, units: n });
+      });
+      return got;
+    }
+    order2.forEach(function (it) {
+      var h = METRICS[it.p.metric].hrs, share = it.whole ? Math.min(it.needUnits, Math.floor(it.alloc / h + 0.5)) : Math.min(it.needUnits, it.alloc / h);
+      it.placedUnits = place(it, share);
+    });
+    order2.forEach(function (it) { var rest = it.needUnits - it.placedUnits; if (rest > 1e-9) it.placedUnits += place(it, rest); });
+    items.forEach(function (it) {
+      var m = METRICS[it.p.metric];
+      it.placedUnits = it.placedUnits || 0;
+      it.alloc = it.placedUnits * m.hrs;                         // hours actually scheduled, so the summary matches the days
+      it.unscheduled = Math.max(0, it.needUnits - it.placedUnits); // work that does not fit before the deadline
+      it.short = it.unscheduled * m.hrs;
+      it.shortUnits = it.unscheduled;
+      it.topUp = Math.max(0, it.alloc - it.budget);
+      it.gained = it.met ? 0 : Math.max(0, Math.min(it.budget, it.alloc) - it.baseBudget);
+    });
 
-    var ptr = {}, aptr = 0;
+    // 5. time still free goes to groups nobody has contacted for six weeks, one hour each, each group once
+    var ageing = row.ta.groups.filter(function (g) { return g.lastContact >= AGEING_DAYS; }).sort(function (a, b) { return b.lastContact - a.lastContact; });
+    var ageBlocks = {}, ai = 0;
+    days.forEach(function (di) {
+      while (ai < ageing.length && cap[di] >= 1 - 1e-9) { (ageBlocks[di] = ageBlocks[di] || []).push(ageing[ai++]); cap[di] -= 1; }
+    });
+    var ageH = ai;
+    var free = sum(days, function (di) { return cap[di]; });
+
+    var ptr = {};
     var dayPlans = days.map(function (di) {
-      var cap = DAY_CAP[di], blocks = [];
-      var sorted = items.slice().sort(function (a, b) { return (b.overdue - a.overdue) || (b.weight - a.weight); });
-      var clock = 0;
-      sorted.forEach(function (it) {
-        if (it.alloc <= 0.01 || Hrem <= 0) return;
-        var hours = Math.round(it.alloc * cap / Hrem * 4) / 4;
-        if (hours < 0.25) return;
-        var units = hours / METRICS[it.p.metric].hrs;
+      var blocks = [], clock = 0, c = dayCap(di);
+      order2.forEach(function (it) {
+        var bits = (placed[it.pid] || []).filter(function (x) { return x.di === di; });
+        if (!bits.length) return;
+        var units = sum(bits, function (x) { return x.units; }), hours = units * METRICS[it.p.metric].hrs;
+        if (hours < 0.05) return;
+        var k = ptr[it.pid] || 0;
         var act = actionFor(row.ta, it.p, units, hours, ptr, row.calcs[it.pid], it, Hrem);
-        blocks.push({ pid: it.pid, title: it.p.title, metric: it.p.metric, hours: hours, units: units, text: act.text, reasons: act.reasons, part: di === 5 ? 'Morning' : (clock + hours / 2 < 3.5 ? 'Morning' : 'Afternoon'), overdue: it.overdue });
+        var dueToday = !it.overdue && di === it.p.deadline;
+        blocks.push({ pid: it.pid, title: it.p.title, metric: it.p.metric, hours: hours, units: units, k: k, text: act.text,
+          reasons: act.reasons.concat(dueToday ? ['Due today' + (it.p.metric === 'glcalls' && it.p.deadline === 2 ? ' by 11am' : '')] : []),
+          part: di === 5 ? 'Morning' : (clock + hours / 2 < 3.5 ? 'Morning' : 'Afternoon'), overdue: it.overdue, due: it.p.deadline });
         clock += hours;
       });
-      if (ageH > 0) {
-        var ah = Math.round(ageH * cap / Hrem * 4) / 4;
-        if (ah >= 0.25) {
-          var g1 = ageing[aptr % ageing.length], g2 = ageing[(aptr + 1) % ageing.length];
-          aptr += 2;
-          blocks.push({ pid: 'ageing', title: 'Ageing check-ins', metric: null, hours: ah, units: null,
-            text: 'Check in with ' + g1.name + ' (' + g1.lastContact + ' days since last contact)' + (ageing.length > 1 && ah >= 1 ? ' and ' + g2.name + ' (' + g2.lastContact + ' days)' : ''),
-            reasons: ['Ageing rule: time that no priority needs goes to groups left alone for six weeks or more'], part: di === 5 ? 'Morning' : 'Afternoon', overdue: false });
-        }
-      }
-      var over = sum(blocks, function (b) { return b.hours; }) - cap;
-      while (over > 1e-9 && blocks.length) {
-        var big = blocks.slice().sort(function (a, b) { return b.hours - a.hours; })[0];
-        big.hours -= 0.25; big.units = big.metric ? big.hours / METRICS[big.metric].hrs : null; over -= 0.25;
-      }
-      blocks = blocks.filter(function (b) { return b.hours >= 0.25; });
-      return { i: di, label: DAYS[di], date: DAY_DATES[di], cap: cap, blocks: blocks, used: sum(blocks, function (b) { return b.hours; }) };
+      (ageBlocks[di] || []).forEach(function (g) {
+        blocks.push({ pid: 'ageing', title: 'Ageing check-ins', metric: null, hours: 1, units: null, group: g.name,
+          text: 'Check in with ' + g.name + ' (' + g.lastContact + ' days since last contact)',
+          reasons: ['Ageing rule: time that no priority needs goes to groups left alone for six weeks or more'], part: 'Afternoon', overdue: false });
+      });
+      return { i: di, label: DAYS[di], date: DAY_DATES[di], cap: c, blocks: blocks, used: Math.round(sum(blocks, function (b) { return b.hours; }) * 100) / 100 };
     });
-    return { days: dayPlans, Hrem: Hrem, items: items, free: free, ageHours: ageH, activeW: activeW };
+    return { days: dayPlans, Hrem: Hrem, items: items, free: free, ageHours: ageH, activeW: activeW,
+      unscheduled: items.filter(function (it) { return it.unscheduled > 1e-6; }) };
+  }
+
+  /* the sentence for a block of a given size, used when someone edits a block's hours */
+  function blockText(ta, p, units, k, calc) {
+    var ptr = {}; ptr[p.id] = k || 0;
+    return actionFor(ta, p, units, 0, ptr, calc || { gain: 0 }, { budget: 0, gained: 0, topUp: 0, overdue: false }, 0).text;
   }
 
   /* where a group of TAs will really spend their time, against what the RM's weights say */
@@ -541,10 +583,13 @@
       ptr[p.id] = k + 1;
       text = 'Scope about ' + Math.max(1, Math.round(units)) + ' GLs, starting with the group leader of ' + s1.name + ' (' + s1.members + ' members)';
     } else if (m === 'repaid') {
-      var l3 = ranked(ta, 'arrears', function (a, b) { return b.arrears - a.arrears; });
-      var r1 = l3[k % l3.length], r2 = l3[(k + 1) % l3.length];
-      ptr[p.id] = k + 2;
-      text = 'Collect about KES ' + (Math.round(units / 1000) * 1000).toLocaleString('en-US') + ': ' + r1.name + ' (arrears KES ' + r1.arrears.toLocaleString('en-US') + ') and ' + r2.name + ' (KES ' + r2.arrears.toLocaleString('en-US') + ')';
+      // name enough groups in arrears, largest first, to cover the amount
+      var l3 = ranked(ta, 'arrears', function (a, b) { return b.arrears - a.arrears; }).filter(function (g) { return g.arrears > 0; });
+      var picks = [], covered = 0, start = k;
+      while (l3.length && covered < units && picks.length < l3.length) { var gg = l3[(start + picks.length) % l3.length]; picks.push(gg); covered += gg.arrears; }
+      ptr[p.id] = k + Math.max(1, picks.length);
+      var shown = picks.slice(0, 3).map(function (g) { return g.name + ' (KES ' + g.arrears.toLocaleString('en-US') + ')'; }).join(', ');
+      text = 'Collect about KES ' + (Math.round(units / 1000) * 1000).toLocaleString('en-US') + (picks.length ? ' from ' + shown + (picks.length > 3 ? ' and ' + (picks.length - 3) + ' more groups in arrears' : '') : '');
     } else if (m === 'hvc') {
       var v = ta.groups[k % ta.groups.length].village;
       ptr[p.id] = k + 1;
@@ -597,7 +642,7 @@
           var sc = daP.length ? sum(daP, function (p) { return p.weight * calcs[p.id].paceProg; }) / wsD * 100 : 100;
           var rowD = { ta: o, zone: zone, area: area, calcs: calcs, isDA: true, score: sc, status: sc >= 95 ? 'on' : sc >= 82 ? 'slip' : sc >= 60 ? 'behind' : 'critical' };
           var dzw = opts.dukaZoneWeights && opts.dukaZoneWeights[zone.id];
-          rowD.plan = planTA(rowD, dzw ? daP.map(function (p, i) { var c = {}; Object.keys(p).forEach(function (k) { c[k] = p[k]; }); c.weight = dzw[i]; return c; }) : daP, d);
+          rowD.plan = planTA(rowD, dzw ? daP.map(function (p, i) { var c = {}; Object.keys(p).forEach(function (k) { c[k] = p[k]; }); c.weight = dzw[i]; return c; }) : daP, d, { fixedHours: opts.fixedHours });
           rowD.localWeights = dzw || null;
           dRows.push(rowD); byDA[o.id] = rowD; return rowD;
         });
@@ -612,7 +657,7 @@
           var allGood = taP.every(function (p) { var s = r.calcs[p.id].status; return s === 'ahead' || s === 'done'; });
           r.status = allGood ? 'ahead' : r.score >= 95 ? 'on' : r.score >= 82 ? 'slip' : r.score >= 60 ? 'behind' : 'critical';
           var zw = opts.zoneWeights && opts.zoneWeights[zone.id];
-          r.plan = planTA(r, zw ? prios.map(function (p, i) { var c = {}; Object.keys(p).forEach(function (k) { c[k] = p[k]; }); c.weight = zw[i]; return c; }) : prios, d);
+          r.plan = planTA(r, zw ? prios.map(function (p, i) { var c = {}; Object.keys(p).forEach(function (k) { c[k] = p[k]; }); c.weight = zw[i]; return c; }) : prios, d, { fixedHours: opts.fixedHours });
           r.localWeights = zw || null;
           rows.push(r); byTA[r.ta.id] = r;
         });
@@ -645,22 +690,23 @@
   }
 
   /* what the weights imply for time, before the week starts */
-  function weekCheck(region, prios) {
-    var tas = [];
+  function weekCheck(region, prios, fixedHours) {
+    var WH = Math.max(0, WEEK_HOURS - (fixedHours || 0)), tas = [];
     region.areas.forEach(function (a) { a.zones.forEach(function (z) { z.tas.forEach(function (t) { tas.push(t); }); }); });
     var wT = sum(prios, function (p) { return ownedByDA(p.metric) ? 0 : p.weight; }) || 1;
     var out = prios.map(function (p) {
       if (ownedByDA(p.metric)) return { pid: p.id, weight: p.weight, budget: 0, needUnits: 0, needH: 0, owner: 'DA' };
       var needUnits = sum(tas, function (t) { return calcTA(t, p, -1).need; }) / tas.length;
       var needH = needUnits * METRICS[p.metric].hrs;
-      return { pid: p.id, weight: p.weight, budget: WEEK_HOURS * p.weight / wT, needUnits: needUnits, needH: needH };
+      return { pid: p.id, weight: p.weight, budget: WH * p.weight / wT, needUnits: needUnits, needH: needH };
     });
-    var spare = WEEK_HOURS - sum(out, function (o) { return Math.min(o.needH, o.budget); });
+    var spare = WH - sum(out, function (o) { return Math.min(o.needH, o.budget); });
     var order = out.slice().sort(function (a, b) { return b.weight - a.weight; });
     out.forEach(function (o) { o.alloc = Math.min(o.needH, o.budget); });
     order.forEach(function (o) { var add = Math.min(spare, o.needH - o.alloc); if (add > 1e-9) { o.alloc += add; spare -= add; } });
     out.forEach(function (o) { o.short = Math.max(0, o.needH - o.alloc); o.shortUnits = o.short / METRICS[prios.filter(function (p) { return p.id === o.pid; })[0].metric].hrs; });
-    return { items: out, totalNeed: sum(out, function (o) { return o.needH; }), free: Math.max(0, spare), tas: tas.length };
+    return { items: out, totalNeed: sum(out, function (o) { return o.needH; }), free: Math.max(0, spare), tas: tas.length, hours: WH,
+      short: sum(out, function (o) { return o.short; }) };
   }
 
   /* does a daily norm agree with what the target needs? */
@@ -859,7 +905,7 @@
   }
 
   root.WP = {
-    DAYS: DAYS, DAY_DATES: DAY_DATES, DAY_CAP: DAY_CAP, WEEK_HOURS: WEEK_HOURS, METRICS: METRICS, PILLARS: PILLARS, pillarOf: pillarOf, pillarOfP: pillarOfP, ownedByDA: ownedByDA, defaultDukaPriorities: defaultDukaPriorities, daRowsFor: daRowsFor, KIND_LABEL: KIND_LABEL,
+    DAYS: DAYS, DAY_DATES: DAY_DATES, DAY_CAP: DAY_CAP, WEEK_HOURS: WEEK_HOURS, METRICS: METRICS, PILLARS: PILLARS, pillarOf: pillarOf, pillarOfP: pillarOfP, blockText: blockText, ownedByDA: ownedByDA, defaultDukaPriorities: defaultDukaPriorities, daRowsFor: daRowsFor, KIND_LABEL: KIND_LABEL,
     REGION_DEFS: REGION_DEFS, generateData: generateData, defaultPriorities: defaultPriorities,
     calcTA: calcTA, computeRegion: computeRegion, aggregate: aggregate, focusOf: focusOf, reviewUnit: reviewUnit, history: history, histUnit: histUnit, weekCheck: weekCheck, normCheck: normCheck,
     allocateZone: allocateZone, planTA: planTA, paceAt: paceAt, sum: sum

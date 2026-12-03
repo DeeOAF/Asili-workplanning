@@ -160,5 +160,49 @@ ok(Math.abs(d2.plan.items[0].budget - res.rows.find(r => r.ta.name === 'Doreen A
   ok(a.rows[0].plan.items[0].budget === b.rows[0].plan.items[0].budget, 'duka weights do not touch TA plans');
 }
 
+// workflow review (20 Nov 2026): the scheduler respects whole tasks, deadlines and totals
+{
+  const reg = data.regions[0], pr = WP.defaultPriorities(reg.id), dk = WP.defaultDukaPriorities(reg.id);
+  let whole = true, deadline = true, reconcile = true, noDup = true, capOk = true, within = true;
+  for (const d of [0, 1, 2, 3, 4]) {
+    const res = WP.computeRegion(reg, pr, d, { duka: dk });
+    res.rows.concat(res.dRows).forEach(r => {
+      const seen = {};
+      r.plan.days.forEach(day => {
+        if (day.used > day.cap + 1e-6) capOk = false;
+        day.blocks.forEach(b => {
+          if (b.pid === 'ageing') { if (seen[b.group]) noDup = false; seen[b.group] = 1; return; }
+          if (WP.METRICS[b.metric].unit !== 'KES' && Math.abs(b.units - Math.round(b.units)) > 1e-9) whole = false;
+          if (!b.overdue && day.i > b.due) deadline = false;
+        });
+      });
+      r.plan.items.forEach(it => {
+        const units = r.plan.days.reduce((a, day) => a + day.blocks.filter(b => b.pid === it.pid).reduce((x, b) => x + b.units, 0), 0);
+        const hours = r.plan.days.reduce((a, day) => a + day.blocks.filter(b => b.pid === it.pid).reduce((x, b) => x + b.hours, 0), 0);
+        if (Math.abs(units - it.placedUnits) > 1e-6 || Math.abs(hours - it.alloc) > 1e-6) reconcile = false;
+        if (it.placedUnits > it.needUnits + 1e-6) within = false;
+        if (Math.abs(it.placedUnits + it.unscheduled - it.needUnits) > 1e-6) reconcile = false;
+      });
+    });
+  }
+  ok(whole, 'S03/S08/S09: blocks are whole groups, calls, visits, validations and SKUs');
+  ok(within, 'S03/S08: no plan asks for more than is still needed');
+  ok(deadline, 'S08/S12: nothing is scheduled after its deadline unless it is already overdue');
+  ok(reconcile, 'S10: the summary hours and units equal the day blocks, plus any unscheduled remainder');
+  ok(noDup, 'S10: an ageing group is visited once, not on successive days');
+  ok(capOk, 'no day is over capacity');
+  // S03: a fractional requirement becomes one whole task, not one per day
+  const r2 = WP.computeRegion(reg, pr, 2, { duka: dk }), doreen = r2.rows.find(r => r.ta.name === 'Doreen Achieng');
+  const g = doreen.plan.items.find(i => i.p.metric === 'groups');
+  ok(g.needUnits === Math.ceil(doreen.calcs[g.pid].ask - 1e-6), 'S03: the group requirement is rounded up once, not per day');
+  // S12: viewed up to Tuesday, calls due Wednesday all land on Wednesday
+  const r1 = WP.computeRegion(reg, pr, 1, { duka: dk }), d1 = r1.rows.find(r => r.ta.name === 'Doreen Achieng');
+  const calls = d1.plan.days.flatMap(day => day.blocks.filter(b => b.metric === 'glcalls').map(b => day.i));
+  ok(calls.every(i => i <= 2), 'S12: calls due Wednesday are all scheduled by Wednesday (' + calls.join(',') + ')');
+  // S04: fixed duties shrink the hours shared out
+  const fx = WP.computeRegion(reg, pr, 2, { duka: dk, fixedHours: 8 }), dfx = fx.rows.find(r => r.ta.name === 'Doreen Achieng');
+  ok(dfx.plan.Hrem < doreen.plan.Hrem, 'S04: fixed duties reduce the hours available (' + dfx.plan.Hrem + ' < ' + doreen.plan.Hrem + ')');
+}
+
 console.log(fails ? '\n' + fails + ' FAILED' : '\nall passed');
 process.exit(fails ? 1 : 0);
