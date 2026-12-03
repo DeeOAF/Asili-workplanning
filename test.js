@@ -171,6 +171,7 @@ ok(Math.abs(d2.plan.items[0].budget - res.rows.find(r => r.ta.name === 'Doreen A
       r.plan.days.forEach(day => {
         if (day.used > day.cap + 1e-6) capOk = false;
         day.blocks.forEach(b => {
+          if (b.pid === 'travel') return;
           if (b.pid === 'ageing') { if (seen[b.group]) noDup = false; seen[b.group] = 1; return; }
           if (WP.METRICS[b.metric].unit !== 'KES' && Math.abs(b.units - Math.round(b.units)) > 1e-9) whole = false;
           if (!b.overdue && day.i > b.due) deadline = false;
@@ -199,6 +200,22 @@ ok(Math.abs(d2.plan.items[0].budget - res.rows.find(r => r.ta.name === 'Doreen A
   const r1 = WP.computeRegion(reg, pr, 1, { duka: dk }), d1 = r1.rows.find(r => r.ta.name === 'Doreen Achieng');
   const calls = d1.plan.days.flatMap(day => day.blocks.filter(b => b.metric === 'glcalls').map(b => day.i));
   ok(calls.every(i => i <= 2), 'S12: calls due Wednesday are all scheduled by Wednesday (' + calls.join(',') + ')');
+  // client answers (Dec 2026): weights decide the hours, travel counts in the day, repayment runs to Saturday
+  {
+    let byWeight = true, travelIn = true, sat = false;
+    r2.rows.forEach(r => r.plan.days.forEach(day => {
+      const tr = day.blocks.filter(b => b.pid === 'travel').reduce((a, b) => a + b.hours, 0);
+      const work = day.blocks.filter(b => b.metric);
+      if (work.some(b => !['glcalls', 'training'].includes(b.metric)) && tr <= 0) travelIn = false;
+      if (work.some(b => b.metric === 'repaid') && day.i === 5) sat = true;
+      if (work.length && Math.abs(day.blocks.reduce((a, b) => a + b.hours, 0) - day.cap) > 1e-6) byWeight = false;
+    }));
+    ok(travelIn, 'every day with field work has its travel time inside the day');
+    ok(byWeight, 'every working hour of an open day goes to a priority or travel');
+    ok(sat, 'repayment collections are planned on Saturday');
+    const it0 = doreen.plan.items.filter(i => !i.met && i.alloc > 0);
+    ok(it0.length > 1 && it0.some(i => i.implied > 0), 'time per unit follows from the weight and the hours, not a fixed rate');
+  }
   // S04: fixed duties shrink the hours shared out
   const fx = WP.computeRegion(reg, pr, 2, { duka: dk, fixedHours: 8 }), dfx = fx.rows.find(r => r.ta.name === 'Doreen Achieng');
   ok(dfx.plan.Hrem < doreen.plan.Hrem, 'S04: fixed duties reduce the hours available (' + dfx.plan.Hrem + ' < ' + doreen.plan.Hrem + ')');

@@ -980,3 +980,5 @@ body::before { background: var(--bg); }
 .eng-mini .up { color: var(--s-ahead, #2C7A4B); font-size: 12px; }
 .eng-mini .down { color: var(--s-behind); font-size: 12px; }
 @media (max-width: 720px) { .tl-more { display: none; } }
+.eng-tv { background: #6E7B88; }
+.eng-stack i.eng-tv { opacity: .75; }

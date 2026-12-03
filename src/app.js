@@ -236,16 +236,16 @@
   function daysSig(days) { return days.map(function (d) { return d.blocks.map(function (b) { return b.pid + ':' + b.hours; }).sort().join(','); }).join('|'); }
   function effDays(plan, row) { return plan.days || row.plan.days; }
   function findBlock(plan, bid) { for (var i = 0; i < plan.days.length; i++) for (var j = 0; j < plan.days[i].blocks.length; j++) if (plan.days[i].blocks[j].bid === bid) return { day: plan.days[i], block: plan.days[i].blocks[j], j: j }; return null; }
+  function unitsOf(days, pid) { return sum(days, function (d) { return sum(d.blocks.filter(function (b) { return b.pid === pid; }), function (b) { return b.units || 0; }); }); }
   function impactOf(row, days) {
     var l = S.prios[row.ta.regionId], rows = [], flags = [], cov = 0, recCov = 0;
     row.plan.items.forEach(function (it) {
-      var rec = hoursOf(row.plan.days, it.pid), now = hoursOf(days, it.pid), need = it.needH;
-      var c = need > 0.05 ? Math.min(1, now / need) : 1, rc = need > 0.05 ? Math.min(1, rec / need) : 1;
+      var rec = unitsOf(row.plan.days, it.pid), now = unitsOf(days, it.pid), need = it.met ? 0 : it.needUnits, nowH = hoursOf(days, it.pid);
+      var c = need > 1e-9 ? Math.min(1, now / need) : 1, rc = need > 1e-9 ? Math.min(1, rec / need) : 1;
       cov += it.weight * c; recCov += it.weight * rc;
       rows.push({ it: it, rec: rec, now: now, need: need, cover: c, recCover: rc });
-      var lack = Math.max(0, need - now), hrs = M[it.p.metric].hrs;
-      if (need > 0.05 && now < need - 0.01) flags.push({ level: 'warn', text: it.p.title + ': ' + fmtH(now) + ' h planned against ' + fmtH(need) + ' h the target needs (' + Math.round(Math.min(1, now / need) * 100) + '% covered). About ' + withUnit(it.p.metric, lack / hrs) + ' would not get done' + (it.overdue ? ', and its deadline has already passed' : '') + '.' });
-      else if (need > 0.05 && now > need + 0.3) flags.push({ level: 'info', text: it.p.title + ': ' + fmtH(now) + ' h planned is more than the ' + fmtH(need) + ' h the target needs.' });
+      var lack = Math.max(0, need - now), tiny = M[it.p.metric].unit === 'KES' ? 1000 : 0.5;
+      if (need > 1e-9 && lack >= tiny) flags.push({ level: 'warn', text: it.p.title + ': ' + amt(it.p.metric, now) + ' planned against ' + amt(it.p.metric, need) + ' still owed (' + Math.round(Math.min(1, now / need) * 100) + '% covered, ' + fmtH(nowH) + ' h). About ' + amt(it.p.metric, lack) + ' would not get done' + (it.overdue ? ', and its deadline has already passed' : '') + '.' });
     });
     var used = sum(days, dayHours), cap = sum(days, function (d) { return d.cap; });
     var ag = sum(days, function (d) { return sum(d.blocks.filter(function (b) { return b.pid === 'ageing'; }), function (b) { return b.hours; }); });
@@ -344,17 +344,20 @@
     var total = sum(l, function (p) { return p.weight; });
     var h = '<div class="wc">';
     wc.items.forEach(function (it, i) {
-      var p = l[i], fit, st, det;
+      var p = l[i], st, fit, det, typ = M[p.metric].hrs, u = it.needUnits;
       if (it.owner === 'DA') { h += '<div class="wcrow"><div class="wchead"><b>' + esc(p.title) + '</b><span class="num">' + p.weight + '%</span></div><div><span class="chip c-on">Carried by Duka Assistants</span> <span class="sub">no TA hours are budgeted for it</span></div></div>'; return; }
-      if (it.short > 0.05) { st = 'behind'; fit = 'Short'; det = it.short.toFixed(1) + ' h short, about ' + num(p.metric, it.shortUnits) + ' ' + unitOf(p.metric) + ' will not fit'; }
-      else if (it.needH > it.budget + 0.05) { st = 'slip'; fit = 'Borrows spare time'; det = 'uses ' + (it.needH - it.budget).toFixed(1) + ' h from other priorities'; }
-      else { st = 'ahead'; fit = 'Covered'; det = (it.budget - it.needH).toFixed(1) + ' h to spare'; }
+      var cover = it.needH > 0.05 ? it.budget / it.needH : 9;
+      if (cover < 0.85) { st = 'behind'; fit = 'Tight'; det = 'at a typical pace this time covers about ' + Math.round(cover * 100) + '% of the target'; }
+      else if (cover > 1.6) { st = 'ahead'; fit = 'Generous'; det = 'more time than a typical pace needs'; }
+      else { st = 'on'; fit = 'About right'; det = 'close to a typical pace'; }
+      var per = u > 0.05 ? (M[p.metric].unit === 'KES' ? fmtH(it.budget / (u / 10000)) + ' h per KES 10,000' : fmtH(Math.round(it.budget / u * 4) / 4) + ' h per ' + M[p.metric].unit.replace(/s$/, '')) : '–';
+      var tper = M[p.metric].unit === 'KES' ? fmtH(typ * 10000) + ' h per KES 10,000' : fmtH(typ) + ' h';
       h += '<div class="wcrow"><div class="wchead"><b>' + esc(p.title) + '</b><span class="num">' + p.weight + '%</span></div>' +
-        '<div class="wcnums"><span>Budget <b class="num">' + it.budget.toFixed(1) + ' h</b></span><span>Work needs <b class="num">' + it.needH.toFixed(1) + ' h</b></span></div>' +
-        '<div><span class="chip ' + ST[st][1] + '">' + fit + '</span> <span class="sub">' + esc(det) + '</span></div></div>';
+        '<div class="wcnums"><span>Time <b class="num">' + it.budget.toFixed(1) + ' h</b></span><span>Owed <b class="num">' + esc(amt(p.metric, u)) + '</b></span><span>So about <b class="num">' + per + '</b></span></div>' +
+        '<div><span class="chip ' + ST[st][1] + '">' + fit + '</span> <span class="sub">' + esc(det) + ' (typical ' + tper + ')</span></div></div>';
     });
-    h += '</div><p class="sub" style="margin-top:8px">Average TA: ' + fmtH(wc.hours) + ' productive hours this week' + (fixedH() ? ' after ' + fixedH() + ' h of fixed duties' : '') + '. The priorities need <b>' + wc.totalNeed.toFixed(1) + ' h</b> in total' +
-      (wc.totalNeed > wc.hours + 0.05 ? ', which is <b>' + (wc.totalNeed - wc.hours).toFixed(1) + ' h more than a week holds</b>. Lower a target or move weight.' : ', leaving about <b>' + (wc.hours - wc.totalNeed).toFixed(1) + ' h</b> free. There is room for another priority.') + '</p>';
+    h += '</div><p class="sub" style="margin-top:8px">Average TA: ' + fmtH(wc.hours) + ' working hours for the priorities this week, after ' + (fixedH() ? fixedH() + ' h of fixed duties and ' : '') + 'about ' + fmtH(wc.travel) + ' h of travel. At a typical pace the priorities need <b>' + wc.totalNeed.toFixed(1) + ' h</b> in total' +
+      (wc.totalNeed > wc.hours + 0.05 ? ', which is <b>' + (wc.totalNeed - wc.hours).toFixed(1) + ' h more than a week holds</b>. Lower a target or move weight.' : ', leaving about <b>' + (wc.hours - wc.totalNeed).toFixed(1) + ' h</b> free.' + (wc.hours - wc.totalNeed >= 2 ? ' There is room for another priority.' : '')) + '</p>';
     nc.forEach(function (n) {
       var p = pById(n.pid), bad = n.ratio > 1.5 || n.ratio < 0.67;
       h += '<p class="note ' + (bad ? 'warn' : '') + '" style="margin-top:8px">Daily norm for “' + esc(p.title) + '”: ' + n.norm + ' a day over 5 days is ' + n.implied + ' ' + unitOf(p.metric) + ' a week, and the target needs about ' + n.needUnits.toFixed(1) + ' per TA. ' +
@@ -422,7 +425,7 @@
 
   /* the right-hand column of Priorities, written for whoever is viewing: the RM sees whether the week fits a TA's
      hours and what each level is asked; everyone else sees their own part, their own numbers and their own time. */
-  function fitHTML() { return '<p class="sub" style="margin-bottom:10px">Each weight is the share of a TA’s working hours that a priority gets. <b>Covered</b> means those hours are enough to reach the target.</p><div id="wcPanel">' + panelHTML() + '</div>'; }
+  function fitHTML() { return '<p class="sub" style="margin-bottom:10px">Each weight is the share of a TA’s working hours that a priority gets, after travel. Dividing that time by what is owed gives the time per unit the plan allows; it is set against a typical pace so you can see whether it is realistic.</p><div id="wcPanel">' + panelHTML() + '</div>'; }
   function forYouHTML(reg, l) {
     var role = S.role, K = role.toUpperCase(), live = S.wk === 1;
     var fit = fitHTML();
@@ -745,11 +748,11 @@
     h += '<p class="sub" style="margin:10px 0 6px">Day by day, what the plan would look like</p><div class="whatif-days">';
     w.days.forEach(function (day, di) {
       var bd = base.days[di], parts = [];
-      var ids = ln.map(function (q) { return q.id; }).concat(['ageing']);
+      var ids = ln.map(function (q) { return q.id; }).concat(['ageing', 'travel']);
       ids.forEach(function (id) {
         var a = sum(bd.blocks.filter(function (b) { return b.pid === id; }), function (b) { return b.hours; }), c = sum(day.blocks.filter(function (b) { return b.pid === id; }), function (b) { return b.hours; });
         if (Math.abs(a - c) < 0.01) return;
-        var title = id === 'ageing' ? 'Ageing check-ins' : pById(id, l).title;
+        var title = id === 'ageing' ? 'Ageing check-ins' : id === 'travel' ? 'Travel' : pById(id, l).title;
         parts.push('<li>' + esc(title) + ' <b class="num">' + fmtH(a) + ' → ' + fmtH(c) + ' h</b></li>');
       });
       h += '<div class="wd"><b>' + day.label + ' ' + day.date + '</b>' + (parts.length ? '<ul>' + parts.join('') + '</ul>' : '<p class="muted">No change</p>') + '</div>';
@@ -794,10 +797,10 @@
       h += '<article class="panel day"><h4><span>' + day.label + ' ' + day.date + '</span><span class="muted num">' + fmtH(used) + ' of ' + day.cap + ' h</span></h4>';
       if (!day.blocks.length) h += '<p class="empty">Nothing planned.</p>';
       day.blocks.forEach(function (b) {
-        var title = b.pid === 'ageing' ? 'Ageing check-ins' : (b.title || pById(b.pid).title);
+        var title = b.pid === 'ageing' ? 'Ageing check-ins' : b.pid === 'travel' ? 'Travel' : (b.title || pById(b.pid).title);
         h += '<div class="block' + (b.edited || b.added ? ' edited' : '') + '"><div class="meta"><span><b>' + esc(title) + '</b> · ' + b.part + (b.overdue ? ' · <span class="todo">deadline passed</span>' : '') + (b.added ? ' · added by you' : b.edited ? ' · edited' : '') + '</span><span class="num">' + fmtH(b.hours) + ' h</span></div><div class="act">' + esc(b.text) + '</div>' + (b.metric === 'clients' || b.metric === 'groups' ? farmLink('Farm Planner for these visits') : '');
         var why = b.reasons.join(' · ');
-        if ((b.edited || b.added) && b.metric) why = 'Changed from the recommended ' + fmtH(b.rec || 0) + ' h to ' + fmtH(b.hours) + ' h; the sentence above is for the new time.' + (M[b.metric].unit !== 'KES' && b.hours + 1e-9 < M[b.metric].hrs ? ' This is less than one ' + M[b.metric].unit.replace(/s$/, '') + ' needs (' + fmtH(M[b.metric].hrs) + ' h).' : '');
+        if ((b.edited || b.added) && b.metric) why = 'Changed from the recommended ' + fmtH(b.rec || 0) + ' h to ' + fmtH(b.hours) + ' h; the sentence above is for the new time, at the same pace as the recommended plan.' + (b.edited && !b.units ? ' At that pace this is too little time for one ' + M[b.metric].unit.replace(/s$/, '') + '.' : '');
         h += '<div class="why">' + esc(why) + '</div>';
         if (editing) {
           h += '<div class="bctl"><button class="btn small" data-act="bminus" data-b="' + b.bid + '" aria-label="Less time"' + (b.hours <= 0.25 ? ' disabled' : '') + '>−15 min</button><button class="btn small" data-act="bplus" data-b="' + b.bid + '" aria-label="More time"' + (used + 0.25 > day.cap + 1e-9 ? ' disabled' : '') + '>+15 min</button><label class="sr" for="mv' + b.bid + '">Move to day</label><select id="mv' + b.bid + '" data-move="' + b.bid + '">';
@@ -1475,9 +1478,10 @@
   var WORKFLOWS = { visitReport: '', transport: '', tms: '', stock: '' }; // to be filled with verified destinations
   var VISIT_METRICS = ['clients', 'groups', 'scoped', 'repaid', 'hvc', 'trees', 'aggr'];
   function taskKey(personId, di, b, n) { return personId + '|' + S.region + '|' + S.wk + '|' + di + '|' + b.pid + '|' + (b.k != null ? b.k : n); }
-  function outputText(b) { if (!b.metric) return '1 check-in'; return amt(b.metric, b.units); }
+  function outputText(b) { if (b.pid === 'travel') return 'Getting to each place'; if (!b.metric) return '1 check-in'; return amt(b.metric, b.units); }
   function dueText(b, di) {
     if (b.pid === 'ageing') return 'This week';
+    if (b.pid === 'travel') return 'Through the day';
     var p = pById(b.pid, setOf(S.ta)); if (!p) return '';
     if (b.overdue) return 'Overdue since ' + DAYS_LONG[p.deadline];
     if (p.deadline === di) return 'Today' + (p.metric === 'glcalls' && p.deadline === 2 ? ', 11am' : '');
@@ -1487,7 +1491,7 @@
   function taskCard(person, di, b, n, mine) {
     var key = taskKey(person.id, di, b, n), done = !!S.done[key], sup = openSupportFor(key), formOpen = S.supForm === key;
     var st = done ? ['Done', 'c-done'] : sup && sup.status === 'open' ? ['Needs support', 'c-behind'] : sup ? ['Support resolved', 'c-on'] : ['To do', 'c-none'];
-    var p = b.pid !== 'ageing' ? pById(b.pid, setOf(person.id)) : null;
+    var p = b.pid !== 'ageing' && b.pid !== 'travel' ? pById(b.pid, setOf(person.id)) : null;
     var h = '<li class="task' + (done ? ' is-done' : '') + '"><span class="task-n num">' + (n + 1) + '</span><div class="task-b">' +
       '<div class="task-h">' + (p ? pIcon(p) : '') + '<div><span class="pl-p">' + esc(b.title) + ' · ' + b.part + '</span><b class="task-t">' + esc(b.text) + '</b></div><span class="chip ' + st[1] + '">' + st[0] + '</span></div>' +
       '<dl class="task-m"><div><dt>Who</dt><dd>' + esc((b.who || []).join(', ') || '–') + '</dd></div><div><dt>Where</dt><dd>' + esc(b.where || '–') + '</dd></div>' +
@@ -1833,21 +1837,21 @@
     // step 3
     var hrs = function (r) { return sum(r.plan.days || [], function (dd) { return sum(dd.blocks, function (b) { return b.hours; }); }); };
     var moved = false;
-    h += '<section class="sec">' + secHead('calendar', '3. Asks become hours: why the three plans differ', 'Each TA’s hours for the rest of the week (after ' + D + ') are split by the weights, but only over priorities they still owe. Time a priority does not need goes to the others, then to check-ins with groups not visited for a while.') + '<div class="eng-cards">';
+    h += '<section class="sec">' + secHead('calendar', '3. Owed work becomes hours: why the three plans differ', 'Each day after ' + D + ', travel comes off first (about 30 minutes for each place visited). The rest of the day is split by the weights among the priorities still open that day. What each TA owes is then spread over the hours each priority gets, so the time per unit follows from the weight and the time available. Days with nothing open go to check-ins with groups not contacted for six weeks.') + '<div class="eng-cards">';
     rows.forEach(function (r) {
       var pl = r.plan, cap = pl.Hrem || 1, br = base.byTA[r.ta.id];
       var segs = l.filter(function (q) { return !isDA(q); }).map(function (q) { var it = pl.items.filter(function (x) { return x.pid === q.id; })[0]; return { q: q, it: it, h: it ? it.alloc : 0 }; });
-      var ag = pl.ageHours || 0, free = Math.max(0, cap - sum(segs, function (s) { return s.h; }) - ag);
+      var ag = pl.ageHours || 0, tv = pl.travelH || 0, free = Math.max(0, cap - sum(segs, function (s) { return s.h; }) - ag - tv);
       h += '<article class="panel eng-c"><div class="eng-ch"><div><b>' + esc(r.ta.territory) + '</b><div class="muted">' + esc(r.ta.name) + ' · overall score ' + Math.round(r.score) + '</div></div>' + stateLine(r.score) + '</div>' +
-        '<div class="eng-stack" role="img" aria-label="Hours by priority">' + segs.map(function (s) { return s.h > 0.01 ? '<i class="pi-' + WP.pillarOfP(s.q) + (s.q.id === p.id ? ' on' : '') + '" style="width:' + (s.h / cap * 100) + '%" title="' + esc(s.q.title) + ' ' + fmtH(s.h) + ' h"></i>' : ''; }).join('') + (ag > 0.01 ? '<i class="eng-age" style="width:' + (ag / cap * 100) + '%" title="Check-ins ' + fmtH(ag) + ' h"></i>' : '') + '</div>' +
+        '<div class="eng-stack" role="img" aria-label="Hours by priority">' + (tv > 0.01 ? '<i class="eng-tv" style="width:' + (tv / cap * 100) + '%" title="Travel ' + fmtH(tv) + ' h"></i>' : '') + segs.map(function (s) { return s.h > 0.01 ? '<i class="pi-' + WP.pillarOfP(s.q) + (s.q.id === p.id ? ' on' : '') + '" style="width:' + (s.h / cap * 100) + '%" title="' + esc(s.q.title) + ' ' + fmtH(s.h) + ' h"></i>' : ''; }).join('') + (ag > 0.01 ? '<i class="eng-age" style="width:' + (ag / cap * 100) + '%" title="Check-ins ' + fmtH(ag) + ' h"></i>' : '') + '</div>' +
         '<table class="eng-mini"><tbody>' + segs.map(function (s) {
           var it = s.it, was = br && br.plan.items.filter(function (x) { return x.pid === s.q.id; })[0], dh = er.sim && was ? s.h - was.alloc : 0;
-          return '<tr' + (s.q.id === p.id ? ' class="on"' : '') + '><td><span class="eng-dot pi-' + WP.pillarOfP(s.q) + '"></span>' + esc(s.q.title) + '</td><td class="r n">' + (it && !it.met ? esc(amt(s.q.metric, it.ask)) : '<span class="muted">met</span>') + '</td><td class="r n"><b>' + fmtH(s.h) + ' h</b>' + (Math.abs(dh) > 0.05 ? ' <span class="' + (dh > 0 ? 'up' : 'down') + '">' + (dh > 0 ? '+' : '−') + fmtH(Math.abs(dh)) + '</span>' : '') + (it && it.unscheduled > 0.01 ? '<div class="muted">' + esc(amt(s.q.metric, it.unscheduled)) + ' will not fit</div>' : '') + '</td></tr>';
-        }).join('') + '<tr><td><span class="eng-dot eng-age"></span>Check-ins with groups</td><td></td><td class="r n">' + fmtH(ag) + ' h</td></tr>' + (free > 0.05 ? '<tr><td class="muted">Free</td><td></td><td class="r n muted">' + fmtH(free) + ' h</td></tr>' : '') + '</tbody></table>' +
+          return '<tr' + (s.q.id === p.id ? ' class="on"' : '') + '><td><span class="eng-dot pi-' + WP.pillarOfP(s.q) + '"></span>' + esc(s.q.title) + '</td><td class="r n">' + (it && !it.met ? esc(amt(s.q.metric, it.ask)) : '<span class="muted">met</span>') + '</td><td class="r n"><b>' + fmtH(s.h) + ' h</b>' + (Math.abs(dh) > 0.05 ? ' <span class="' + (dh > 0 ? 'up' : 'down') + '">' + (dh > 0 ? '+' : '−') + fmtH(Math.abs(dh)) + '</span>' : '') + (it && it.implied > 0 && it.placedUnits > 0 ? '<div class="muted">' + engPer(s.q.metric, it) + '</div>' : '') + '</td></tr>';
+        }).join('') + '<tr><td><span class="eng-dot eng-tv"></span>Travel</td><td></td><td class="r n">' + fmtH(tv) + ' h</td></tr><tr><td><span class="eng-dot eng-age"></span>Check-ins with groups</td><td></td><td class="r n">' + fmtH(ag) + ' h</td></tr>' + (free > 0.05 ? '<tr><td class="muted">Free</td><td></td><td class="r n muted">' + fmtH(free) + ' h</td></tr>' : '') + '</tbody></table>' +
         '<p class="sub">' + fmtH(cap) + ' h left this week. ' + engWhy(r, p, l) + '</p></article>';
       moved = moved || segs.some(function (s) { var was = br && br.plan.items.filter(function (x) { return x.pid === s.q.id; })[0]; return was && Math.abs(s.h - was.alloc) > 0.05; });
     });
-    h += '</div>' + (er.sim && !moved ? '<p class="note sec"><b>No hours moved in this zone.</b> Weights split the hours only where time is short. Here each TA either has time for everything they owe, or is held back by a deadline rather than by the weight. Try a lower weight, or another zone.</p>' : '') + '</section>';
+    h += '</div>' + (er.sim && !moved ? '<p class="note sec"><b>No hours moved in this zone.</b> Hours only follow a weight on days the priority is still open: before its deadline, and for whole tasks (groups, calls) on no more days than there are tasks left. Try another priority or zone.</p>' : '') + '</section>';
 
     // step 4
     var zoneLine = function (zz) { var zr = zoneRows(res, zz), a = WP.aggregate(zr, p); return { u: zz, a: a, v: engAvg(zr, p.id), n: zr.length }; };
@@ -1864,14 +1868,16 @@
       '<p class="sub" style="margin-top:12px"><b>' + esc(reg.name) + '</b>: ' + rl.n + ' TAs need ' + esc(amt(p.metric, rl.a.need)) + ' this week, have done ' + esc(amt(p.metric, rl.a.gain)) + ' against a pace line of ' + esc(amt(p.metric, rl.a.expected)) + '. Score ' + Math.round(rl.v) + '.</p></div></section>';
     return h;
   }
-  function engWhy(r, p, l) {
-    var it = r.plan.items.filter(function (x) { return x.pid === p.id; })[0], c = r.calcs[p.id], t = esc(p.title.toLowerCase());
-    if (!it || it.met || c.ask <= 0.01) return 'Nothing more is owed on ' + t + ', so its ' + p.weight + '% goes to the other priorities.';
-    if (it.unscheduled > 0.01 && it.budget > it.alloc + 0.05) return 'Its ' + p.weight + '% would give ' + fmtH(it.budget) + ' h, but only ' + fmtH(it.alloc) + ' h fit before the ' + DAYS_LONG[p.deadline] + ' deadline, so ' + esc(amt(p.metric, it.unscheduled)) + ' will not fit. More weight will not help here; a later deadline or more staff time would.';
-    if (it.unscheduled > 0.01) return 'Its ' + p.weight + '% gives ' + fmtH(it.alloc) + ' h, short of the ' + fmtH(it.needH) + ' h the ask needs, so ' + esc(amt(p.metric, it.unscheduled)) + ' will not fit. More weight would help.';
-    if (it.alloc > it.baseBudget + 0.05) return 'Gets more than its ' + p.weight + '% (' + fmtH(it.baseBudget) + ' h) because other priorities need less time.';
-    return 'Its ' + p.weight + '% share (' + fmtH(it.baseBudget) + ' h) covers what is owed on ' + t + '.';
+  function engPer(metric, it) {
+    return M[metric].unit === 'KES' ? 'about ' + fmtH(Math.round(it.alloc / (it.placedUnits / 10000) * 4) / 4) + ' h per KES 10,000' : 'about ' + fmtH(Math.round(it.implied * 4) / 4) + ' h per ' + M[metric].unit.replace(/s$/, '');
   }
+  function engWhy(r, p, l) {
+    var it = r.plan.items.filter(function (x) { return x.pid === p.id; })[0], t = esc(p.title.toLowerCase());
+    if (!it || it.met || it.alloc <= 0) return 'Nothing more is owed on ' + t + ', so its ' + p.weight + '% goes to the other priorities.';
+    var days = Object.keys(it.byDay || {}).map(function (d) { return DAYS[+d]; });
+    return 'Its ' + p.weight + '% of the open days (' + days.join(', ') + ') gives ' + fmtH(it.alloc) + ' h for ' + esc(amt(p.metric, it.placedUnits)) + ' owed: ' + engPer(p.metric, it) + ' (a typical pace is ' + (M[p.metric].unit === 'KES' ? fmtH(M[p.metric].hrs * 10000) + ' h per KES 10,000' : fmtH(M[p.metric].hrs) + ' h') + ').';
+  }
+
 
 
   var VIEWS = { engine: viewEngine, home: viewHome, overview: viewOverview, priorities: viewPrioMerged, cascade: viewCascade, review: viewReview, trend: viewTrend, accept: viewAccept, team: viewTeam, week: viewWeek, data: function () { return viewData() + resetHTML(); } };
@@ -2201,8 +2207,10 @@
       else {
         var nh = fb.block.hours + (act === 'bplus' ? 0.25 : -0.25);
         if (nh < 0.25 || (act === 'bplus' && dayHours(fb.day) + 0.25 > fb.day.cap + 1e-9)) return;
-        fb.block.hours = nh; fb.block.edited = true;
-        if (fb.block.metric) { var mm = M[fb.block.metric]; fb.block.units = mm.unit === 'KES' ? nh / mm.hrs : Math.floor(nh / mm.hrs + 1e-9); fb.block.text = WP.blockText(DATA.byId[ta0], pById(fb.block.pid, setOf(ta0)), fb.block.units, fb.block.k || 0, rowOf(ta0).calcs[fb.block.pid]); }
+        fb.block.edited = true;
+        if (!fb.block.metric) fb.block.hours = nh;
+        if (fb.block.metric) { var mm = M[fb.block.metric]; if (fb.block.pace == null) fb.block.pace = fb.block.units > 1e-9 ? fb.block.hours / fb.block.units : null;
+          fb.block.hours = nh; fb.block.units = fb.block.pace ? (mm.unit === 'KES' ? nh / fb.block.pace : Math.round(nh / fb.block.pace)) : 0; fb.block.text = WP.blockText(DATA.byId[ta0], pById(fb.block.pid, setOf(ta0)), fb.block.units, fb.block.k || 0, rowOf(ta0).calcs[fb.block.pid]); }
       }
       S.err[ta0] = ''; return render();
     }
@@ -2212,7 +2220,7 @@
       if (!dd) return;
       if (dayHours(dd) + 0.5 > dd.cap + 1e-9) { S.err[ta0] = dd.label + ' is full. Remove or shorten something there first.'; return render(); }
       S.uid++;
-      dd.blocks.push({ bid: 'b' + S.uid, pid: apid, title: ap.title, metric: ap.metric, hours: 0.5, units: 0.5 / M[ap.metric].hrs, text: 'Your own addition: time on ' + ap.title + '.', reasons: [DATA.byId[ta0].role === 'DA' ? 'Added by the Duka Assistant' : 'Added by the TA'], part: 'Added', overdue: false, added: true, edited: false, rec: 0 });
+      dd.blocks.push({ bid: 'b' + S.uid, pid: apid, title: ap.title, metric: ap.metric, hours: 0.5, units: 0, text: 'Your own addition: extra time on ' + ap.title + '.', reasons: [DATA.byId[ta0].role === 'DA' ? 'Added by the Duka Assistant' : 'Added by the TA'], part: 'Added', overdue: false, added: true, edited: false, rec: 0 });
       S.err[ta0] = ''; return render();
     }
     if (act === 'approve' || act === 'return') {
