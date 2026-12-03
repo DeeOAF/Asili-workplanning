@@ -219,6 +219,18 @@ ok(Math.abs(d2.plan.items[0].budget - res.rows.find(r => r.ta.name === 'Doreen A
   // S04: fixed duties shrink the hours shared out
   const fx = WP.computeRegion(reg, pr, 2, { duka: dk, fixedHours: 8 }), dfx = fx.rows.find(r => r.ta.name === 'Doreen Achieng');
   ok(dfx.plan.Hrem < doreen.plan.Hrem, 'S04: fixed duties reduce the hours available (' + dfx.plan.Hrem + ' < ' + doreen.plan.Hrem + ')');
+  // must-dos: a meeting the lead scheduled takes its hours on that day, before the weights share out the rest
+  const busy = {}; busy[doreen.ta.id] = { 4: [{ mid: 'm1', hours: 3, lead: 'AC Test', due: 5, who: ['AC Test', 'You'], where: doreen.ta.territory, text: 'Territory General Meeting' }] };
+  const bz = WP.computeRegion(reg, pr, 2, { duka: dk, busy: busy }), db = bz.rows.find(r => r.ta.name === 'Doreen Achieng');
+  const fri = db.plan.days.find(x => x.i === 4), mb = fri.blocks.filter(b => b.pid === 'must');
+  ok(mb.length === 1 && mb[0].hours === 3, 'must-do: the scheduled meeting is a 3 h block on its day');
+  ok(Math.abs(db.plan.Hrem - (doreen.plan.Hrem - 3)) < 1e-6, 'must-do: the meeting takes its hours out of what the weights share (' + db.plan.Hrem + ')');
+  ok(Math.abs(fri.blocks.reduce((a, b) => a + b.hours, 0) - fri.cap) < 1e-6 || fri.blocks.reduce((a, b) => a + b.hours, 0) <= fri.cap, 'must-do: the day still adds up to its hours');
+  // targets adapt: a number each counts from Monday, a percentage of a list reads the list
+  const pn = { id: 'x', metric: 'groups', mode: 'num', target: 2, deadline: 4, weight: 100, norm: 0, aud: {} }, cn = WP.calcTA(doreen.ta, pn, 2);
+  ok(cn.kind === 'count' && cn.A0 === 0 && cn.need === 2, 'a number each of a season measure is a plain weekly number');
+  const ps = { id: 'y', metric: 'glcalls', mode: 'pct', target: 50, deadline: 2, weight: 100, norm: 0, aud: {} }, cs = WP.calcTA(doreen.ta, ps, 2);
+  ok(cs.kind === 'share' && cs.S === 25 && cs.need === 13, 'a percentage of group leaders reads the 25 GLs (50% = 13)');
 }
 
 console.log(fails ? '\n' + fails + ' FAILED' : '\nall passed');

@@ -73,7 +73,20 @@
   function P(id, metric, title, text, target, deadline, weight, extra) {
     var o = { id: id, metric: metric, pillar: pillarOf(metric), title: title, text: text, target: target, deadline: deadline, weight: weight, norm: 0, aud: {} };
     if (extra) for (var k in extra) o[k] = extra[k];
+    // How-to lines: how the RM wants the work done. Shown on the task cards, no hours, no score. Links stay empty until the RM pastes a real one.
+    if (!o.how) o.how = metric === 'clients' || metric === 'groups' ? [
+      { text: 'Use the standard product pitch in every conversation.', url: '' },
+      { text: 'Tell every client that input pick-up starts in early January.', url: '' },
+      { text: 'Sign up groups of 10 to 20 members; remind GLs of their incentives.', url: '' }
+    ] : metric === 'repaid' ? [{ text: 'Start with the largest arrears; agree a date for the rest.', url: '' }] : [];
     return o;
+  }
+  /* Must-dos: one-off tasks with a lead, the people who join, one per unit, and a deadline. No weight and no score:
+     they are counted as not scheduled, scheduled or done. The lead picks the day; the day then takes its hours in each TA's plan. */
+  function defaultMusts() {
+    return [{ id: 'm1', title: 'Territory General Meeting', lead: 'AC', with: ['ZS', 'TA'], per: 'territory', deadline: 5, hours: 3, pillar: 'enrolment',
+      text: 'Schedule and run a Territory General Meeting in every territory, alongside the ZS and the TA.',
+      how: [{ text: 'Invite every GL in the territory a week ahead.', url: '' }, { text: 'Use the enrolment training deck for the main session.', url: '' }] }];
   }
 
   var REGION_DEFS = [
@@ -457,7 +470,9 @@
     for (var i = d + 1; i <= 5; i++) days.push(i);
     // fixed duties (training, meetings, travel) come off every day before priorities share the rest
     var capF = Math.max(0, Math.min(1, (WEEK_HOURS - (opts.fixedHours || 0)) / WEEK_HOURS));
-    var dayCap = function (di) { return Math.round(DAY_CAP[di] * capF * 4) / 4; };
+    var busy = opts.busy || {}, busyH = function (di) { return sum(busy[di] || [], function (x) { return x.hours; }); };
+    // a must-do scheduled on a day (a meeting, say) takes its hours before the priorities share the rest
+    var dayCap = function (di) { return Math.max(0, Math.round(DAY_CAP[di] * capF * 4) / 4 - busyH(di)); };
     var Hrem = sum(days, dayCap);
 
     var TRV = opts.travelH != null ? opts.travelH : TRAVEL_H; // movement time per place, set by an admin
@@ -576,10 +591,14 @@
           reasons: ['No priority is open today, so the time goes to groups nobody has contacted for six weeks (42 days) or more'], part: 'Afternoon', overdue: false });
         if (places.indexOf(g.village) < 0) places.push(g.village);
       });
+      (busy[di] || []).slice().reverse().forEach(function (x) {
+        blocks.unshift({ pid: 'must', k: x.mid, mid: x.mid, title: 'Must-do', metric: null, hours: x.hours, units: null, who: x.who, where: x.where, text: x.text, lead: x.lead, output: x.output || 'Held',
+          reasons: ['Scheduled by ' + x.lead + '. It takes ' + x.hours + ' h of the day before the weights share out the rest'], part: 'Morning', overdue: false, dueDay: x.due });
+      });
       if (travel[di] > 1e-9) blocks.unshift({ pid: 'travel', title: 'Travel', metric: null, hours: travel[di], units: null, who: ['You'], where: places.join(', '),
         text: places.length > 1 ? 'Travel between ' + places.slice(0, -1).join(', ') + ' and ' + places[places.length - 1] : 'Travel to ' + (places[0] || 'the field') + ' and back',
         reasons: ['Travel counts inside the working day: about ' + Math.round(TRV * 60) + ' minutes for each place visited (set by an admin)'], part: 'Through the day', overdue: false });
-      return { i: di, label: DAYS[di], date: DAY_DATES[di], cap: c, blocks: blocks, used: Math.round(sum(blocks, function (b) { return b.hours; }) * 100) / 100 };
+      return { i: di, label: DAYS[di], date: DAY_DATES[di], cap: c + busyH(di), blocks: blocks, used: Math.round(sum(blocks, function (b) { return b.hours; }) * 100) / 100 };
     });
     var travelH = sum(days, function (di) { return travel[di] || 0; });
     return { days: dayPlans, Hrem: Hrem, items: items, free: free, ageHours: ageH, activeW: activeW, travelH: travelH,
@@ -730,7 +749,7 @@
           var allGood = taP.every(function (p) { var s = r.calcs[p.id].status; return s === 'ahead' || s === 'done'; });
           r.status = allGood ? 'ahead' : r.score >= 95 ? 'on' : r.score >= 82 ? 'slip' : r.score >= 60 ? 'behind' : 'critical';
           var zw = opts.zoneWeights && opts.zoneWeights[zone.id];
-          r.plan = planTA(r, zw ? prios.map(function (p, i) { var c = {}; Object.keys(p).forEach(function (k) { c[k] = p[k]; }); c.weight = zw[i]; return c; }) : prios, d, { fixedHours: opts.fixedHours, travelH: opts.travelH });
+          r.plan = planTA(r, zw ? prios.map(function (p, i) { var c = {}; Object.keys(p).forEach(function (k) { c[k] = p[k]; }); c.weight = zw[i]; return c; }) : prios, d, { fixedHours: opts.fixedHours, travelH: opts.travelH, busy: opts.busy && opts.busy[r.ta.id] });
           r.localWeights = zw || null;
           rows.push(r); byTA[r.ta.id] = r;
         });
@@ -983,7 +1002,7 @@
   }
 
   root.WP = {
-    DAYS: DAYS, DAY_DATES: DAY_DATES, DAY_CAP: DAY_CAP, WEEK_HOURS: WEEK_HOURS, METRICS: METRICS, PILLARS: PILLARS, pillarOf: pillarOf, pillarOfP: pillarOfP, blockText: blockText, ownedByDA: ownedByDA, defaultDukaPriorities: defaultDukaPriorities, daRowsFor: daRowsFor, KIND_LABEL: KIND_LABEL, BASES: BASES, modeOf: modeOf, kindOf: kindOf,
+    DAYS: DAYS, DAY_DATES: DAY_DATES, DAY_CAP: DAY_CAP, WEEK_HOURS: WEEK_HOURS, METRICS: METRICS, PILLARS: PILLARS, pillarOf: pillarOf, pillarOfP: pillarOfP, blockText: blockText, ownedByDA: ownedByDA, defaultDukaPriorities: defaultDukaPriorities, daRowsFor: daRowsFor, KIND_LABEL: KIND_LABEL, defaultMusts: defaultMusts, BASES: BASES, modeOf: modeOf, kindOf: kindOf,
     REGION_DEFS: REGION_DEFS, generateData: generateData, defaultPriorities: defaultPriorities,
     calcTA: calcTA, computeRegion: computeRegion, aggregate: aggregate, focusOf: focusOf, reviewUnit: reviewUnit, history: history, histUnit: histUnit, weekCheck: weekCheck, normCheck: normCheck,
     allocateZone: allocateZone, planTA: planTA, TRAVEL_H: TRAVEL_H, paceAt: paceAt, sum: sum

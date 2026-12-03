@@ -1017,3 +1017,25 @@ body::before { background: var(--bg); }
   .pe-head { flex-wrap: wrap; } .pe-w { width: 100%; } .pe-w input[type=range] { flex: 1; width: auto; }
 }
 .fixedh > summary { cursor: pointer; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+
+/* How-to lines, must-dos and the daily summary (Dec 2026) */
+.howto { margin-top: 8px; font-size: 14px; color: var(--ink-2); background: var(--t-sand-20); border-radius: 8px; padding: 8px 12px; }
+.howto b { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--t-green-dark); }
+.howto ul { margin: 4px 0 0; padding-left: 18px; } .howto li { margin: 2px 0; } .howto a { color: var(--t-green-dark); font-weight: 600; white-space: nowrap; }
+.howedit ul { list-style: none; padding: 0; margin: 6px 0; display: flex; flex-direction: column; gap: 6px; }
+.howedit li { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1.2fr) auto; gap: 6px; align-items: center; }
+.howedit .pe-k small { text-transform: none; letter-spacing: 0; font-weight: 400; }
+.mset .mcard { border-top: 1px solid var(--line-2); padding-top: 12px; margin-top: 12px; }
+.mset .mcard:first-of-type { border-top: 0; margin-top: 0; }
+.pe-chk { display: inline-flex; align-items: center; gap: 4px; }
+.readas.warnbg { background: var(--s-slip-bg); color: var(--ink); }
+.mhome + .mhome { border-top: 1px solid var(--line-2); margin-top: 14px; padding-top: 14px; }
+.mhome .pl-t { display: flex; align-items: center; gap: 10px; }
+.mcount { margin: 6px 0; } .mcount .bad, .mtab .bad { color: var(--s-crit); font-weight: 600; }
+.mbar { height: 8px; border-radius: 4px; background: var(--line-2); display: flex; overflow: hidden; margin-bottom: 10px; }
+.mbar i { display: block; height: 100%; } .mbar .f-done { background: var(--s-done); } .mbar .f-on { background: var(--s-on); opacity: .55; }
+.mlist { list-style: none; padding: 0; margin: 0 0 8px; } .mlist li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 7px 0; border-bottom: 1px solid var(--line-2); }
+.mlist .ml-n { flex: 1 1 200px; min-width: 0; font-weight: 600; }
+.mtab { width: 100%; }
+.sumtxt { white-space: pre-wrap; font: 14px/1.5 var(--font-body); background: var(--t-sand-20); border-radius: 8px; padding: 14px 16px; margin: 12px 0; max-width: 680px; overflow-wrap: anywhere; }
+@media (max-width: 720px) { .howedit li { grid-template-columns: 1fr; } }
