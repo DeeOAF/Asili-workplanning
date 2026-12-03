@@ -16,22 +16,22 @@
   //       rate   = ratio that applies to every unit (converted to KES to collect)
   //       count  = a fixed number each person owes (visits, modules, calls)
   var METRICS = {
-    clients:  { label: 'Clients enrolled',        unit: 'clients', kind: 'season', hrs: 0.6,       mean: 6.0 },
-    groups:   { label: 'Groups enrolled',         unit: 'groups',  kind: 'season', hrs: 4.5,       mean: 1.05 },
-    scoped:   { label: 'GLs scoped',              unit: 'GLs',     kind: 'season', hrs: 1.1,       mean: 1.55 },
-    repaid:   { label: 'Repayment collected',     unit: 'KES',     kind: 'rate',   hrs: 1 / 20000, mean: 58000 },
+    clients:  { label: 'Clients enrolled',        unit: 'clients', kind: 'season', hrs: 0.6,       mean: 6.0, of: 'season' },
+    groups:   { label: 'Groups enrolled',         unit: 'groups',  kind: 'season', hrs: 4.5,       mean: 1.05, of: 'season' },
+    scoped:   { label: 'GLs scoped',              unit: 'GLs',     kind: 'season', hrs: 1.1,       mean: 1.55, of: 'season' },
+    repaid:   { label: 'Repayment collected',     unit: 'KES',     kind: 'rate',   hrs: 1 / 20000, mean: 58000, of: 'due' },
     hvc:      { label: 'HVC client visits',       unit: 'visits',  kind: 'count',  hrs: 0.5,       mean: 5.7 },
     training: { label: 'Training modules passed', unit: 'modules', kind: 'count',  hrs: 1.5,       mean: 0.42 },
-    glcalls:  { label: 'GL validation calls',     unit: 'calls',   kind: 'count',  hrs: 0.25,      mean: 4.1 },
+    glcalls:  { label: 'GL validation calls',     unit: 'calls',   kind: 'count',  hrs: 0.25,      mean: 4.1, of: 'gls' },
     trees:    { label: 'Tree and poultry orders',  unit: 'orders',  kind: 'count',  hrs: 0.5,       mean: 2.6 },
     aggr:     { label: 'Produce aggregated',       unit: 'bags',    kind: 'count',  hrs: 0.3,       mean: 7.5 },
-    contact:  { label: 'Groups not contacted lately', unit: 'groups', kind: 'rule',  hrs: 0.75,      mean: 0, rule: 'Reach every group nobody has contacted for this many days or more' },
+    contact:  { label: 'Groups not contacted lately', unit: 'groups', kind: 'rule',  hrs: 0.75,      mean: 0, of: 'flagged', rule: 'Reach every group nobody has contacted for this many days or more' },
     // Duka Assistants: a separate workforce selling for cash at the dukas (TAs sell on credit and do extension)
     dsales:   { label: 'Duka cash sales',          unit: 'KES',        kind: 'count', hrs: 1 / 25000, mean: 38000, owner: 'DA' },
     tms:      { label: 'TMS validations',          unit: 'validations', kind: 'count', hrs: 0.4,      mean: 4.2,   owner: 'DA' },
     invvar:   { label: 'Inventory variances resolved', unit: 'variances', kind: 'count', hrs: 1.25,  mean: 1.1,   owner: 'DA' },
     expiry:   { label: 'Seed expiry risks cleared', unit: 'SKUs',      kind: 'count', hrs: 0.75,      mean: 1.4,   owner: 'DA' },
-    duka:     { label: 'Duka compliance visits',   unit: 'dukas',      kind: 'count', hrs: 1,         mean: 2.2,   owner: 'DA' }
+    duka:     { label: 'Duka compliance visits',   unit: 'dukas',      kind: 'count', hrs: 1,         mean: 2.2,   owner: 'DA', of: 'dukas' }
   };
   /* the pillar each measure serves, so a priority can be read as a push on enrolment, repayment, HVC, extension or the duka network */
   /* the RM's eight pillars. Every priority names one (p.pillar); a measure's home pillar is the default */
@@ -49,7 +49,25 @@
   function pillarOfP(p) { return p && p.pillar && PILLARS[p.pillar] ? p.pillar : pillarOf(p.metric); }
   function pillarOf(metric) { for (var k in PILLARS) if (PILLARS[k].metrics.indexOf(metric) >= 0) return k; return null; }
 
-  var KIND_LABEL = { season: 'Trajectory', rate: 'Rate', count: 'Per person', rule: 'Rule on the data' };
+  var KIND_LABEL = { season: 'Trajectory', rate: 'Rate', count: 'Per person', share: 'Share of a list', rule: 'Rule on the data' };
+  /* A target is either a percentage of a data set or a plain number each. The measure says which data set
+     a percentage is read against (METRICS[].of); measures with no data set behind them take numbers only. */
+  var BASES = {
+    season: { label: 'of the season target', short: 'season target' },
+    due:    { label: 'of the amount due', short: 'amount due' },
+    flagged:{ label: 'of the groups the rule flags', short: 'flagged groups' },
+    gls:    { label: 'of their group leaders', short: 'group leaders (25 each)' },
+    dukas:  { label: 'of their dukas', short: 'dukas (6 each)' }
+  };
+  function modeOf(p) { var m = METRICS[p.metric]; if (!m.of) return 'num'; return p.mode || (m.kind === 'count' ? 'num' : 'pct'); }
+  /* the kind the engine works the priority as: a % of the season target is a trajectory, a % of a list is a share,
+     a number of a season measure is a plain number each this week */
+  function kindOf(p) {
+    var m = METRICS[p.metric], md = modeOf(p);
+    if (m.kind === 'rule') return 'rule';
+    if (md === 'pct') return m.kind === 'count' ? 'share' : m.kind;
+    return 'count';
+  }
 
   /* ---------- default regional priorities (illustrative) ---------- */
   function P(id, metric, title, text, target, deadline, weight, extra) {
@@ -346,14 +364,16 @@
   function paceAt(d, dl) { return Math.min(1, (d + 1) / (dl + 1)); }
 
   function calcTA(ta, p, d) {
-    var m = METRICS[p.metric], S = null, base;
-    if (m.kind === 'season') { S = ta.season[p.metric]; base = p.target / 100 * S; }
-    else if (m.kind === 'rate') { S = ta.due; base = p.target / 100 * S; }
-    else if (m.kind === 'rule') { var fl = flaggedGroups(ta, p); S = fl.length; base = Math.ceil(p.target / 100 * S - 1e-9); }
+    var m = METRICS[p.metric], S = null, base, ek = kindOf(p), md = modeOf(p);
+    if (ek === 'season') { S = ta.season[p.metric]; base = p.target / 100 * S; }
+    else if (ek === 'rate') { S = ta.due; base = p.target / 100 * S; }
+    else if (ek === 'rule') { var fl = flaggedGroups(ta, p); S = fl.length; base = md === 'pct' ? Math.ceil(p.target / 100 * S - 1e-9) : Math.min(p.target, S); }
+    else if (ek === 'share') { S = m.of === 'dukas' ? (ta.dukas || []).length : (ta.groups || []).length; base = Math.ceil(p.target / 100 * S - 1e-9); }
     else { base = p.target; }
-    var A0 = ta.A0[p.metric] || 0;
+    // what was done before this week only counts against a season or portfolio percentage
+    var A0 = ek === 'season' || ek === 'rate' ? (ta.A0[p.metric] || 0) : 0;
     var gain = 0;
-    if (m.kind === 'rule') gain = Math.min(base, fl.filter(function (g) { return g.contactDay >= 0 && g.contactDay <= d; }).length);
+    if (ek === 'rule') gain = Math.min(base, fl.filter(function (g) { return g.contactDay >= 0 && g.contactDay <= d; }).length);
     else for (var i = 0; i <= d; i++) gain += ta.daily[p.metric][i];
     var raw = base - A0;
     var need = Math.max(0, raw);
@@ -363,13 +383,13 @@
     var remaining = Math.max(0, need - gain);
     var progress = need > 0 ? Math.min(1, gain / need) : 1;
     var paceProg = need > 0 ? Math.min(1, gain / Math.max(1e-9, need * pace)) : 1;
-    var poolLeft = m.kind === 'season' ? Math.max(0, ta.pool[p.metric] - gain) : Infinity;
+    var poolLeft = ek === 'season' ? Math.max(0, ta.pool[p.metric] - gain) : Infinity;
     var c = {
-      pid: p.id, metric: p.metric, kind: m.kind, S: S, base: base, A0: A0, raw: raw, need: need, gain: gain,
+      pid: p.id, metric: p.metric, kind: ek, mode: md, S: S, base: base, A0: A0, raw: raw, need: need, gain: gain,
       pace: pace, expected: expected, distance: distance, remaining: remaining,
       progress: progress, paceProg: paceProg, poolLeft: poolLeft, ask: remaining
     };
-    if (m.kind === 'rule') { c.flagged = fl; c.days = p.days || 30; c.d0 = d; }
+    if (ek === 'rule') { c.flagged = fl; c.days = p.days || 30; c.d0 = d; }
     c.status = statusOf(c);
     return c;
   }
@@ -489,6 +509,20 @@
         var given = 0, rem = ds.map(function (di) { var x = it.needUnits * it.byDay[di] / it.alloc, f = Math.floor(x + 1e-9); u[di] = f; given += f; return { di: di, r: x - f }; });
         rem.sort(function (a, b) { return (b.r - a.r) || (a.di - b.di); });
         for (var q = 0; q < it.needUnits - given; q++) u[rem[q % rem.length].di]++;
+      }
+      var nm = it.whole ? (it.p.norm || 0) : 0;
+      if (nm > 0) {
+        ds.sort(function (a, b) { return a - b; });
+        ds.forEach(function (di, j) {
+          while (u[di] < nm) {
+            var donor = null;
+            ds.slice(j + 1).forEach(function (dj) { if (u[dj] > nm && (donor === null || u[dj] > u[donor])) donor = dj; });
+            if (donor === null) ds.slice(j + 1).forEach(function (dj) { if (u[dj] > 0 && (donor === null || dj > donor)) donor = dj; });
+            if (donor === null) break;
+            u[donor]--; u[di]++;
+          }
+        });
+        it.norm = nm;
       }
       it.placedUnits = sum(ds, function (di) { return u[di]; });
       unitsBy[it.pid] = u;
@@ -688,7 +722,7 @@
         zrows.forEach(function (r) { r.das = zd; });
         zoneAlloc[zone.id] = {};
         prios.forEach(function (p) {
-          if (METRICS[p.metric].kind === 'season') zoneAlloc[zone.id][p.id] = allocateZone(zrows, p.id);
+          if (kindOf(p) === 'season') zoneAlloc[zone.id][p.id] = allocateZone(zrows, p.id);
         });
         var wsum = sum(taP, function (p) { return p.weight; }) || 1;
         zrows.forEach(function (r) {
@@ -720,7 +754,7 @@
       var r = a.distance / a.need;
       return r >= 0.08 ? 'ahead' : r >= -0.08 ? 'on' : r >= -0.25 ? 'slip' : r >= -0.5 ? 'behind' : 'critical';
     })();
-    if (m.kind !== 'count' && a.S > 0) {
+    if (kindOf(p) !== 'count' && a.S > 0) {
       a.curPct = (a.A0 + a.gain) / a.S * 100;
       a.expPct = (a.A0 + a.expected) / a.S * 100;
     }
@@ -761,7 +795,7 @@
     prios.forEach(function (p) {
       if (!p.norm || ownedByDA(p.metric)) return;
       var needUnits = sum(tas, function (t) { return calcTA(t, p, -1).need; }) / tas.length;
-      var implied = p.norm * 5;
+      var implied = p.norm * (p.deadline + 1);
       res.push({ pid: p.id, norm: p.norm, implied: implied, needUnits: needUnits, ratio: needUnits > 0 ? implied / needUnits : Infinity });
     });
     return res;
@@ -949,7 +983,7 @@
   }
 
   root.WP = {
-    DAYS: DAYS, DAY_DATES: DAY_DATES, DAY_CAP: DAY_CAP, WEEK_HOURS: WEEK_HOURS, METRICS: METRICS, PILLARS: PILLARS, pillarOf: pillarOf, pillarOfP: pillarOfP, blockText: blockText, ownedByDA: ownedByDA, defaultDukaPriorities: defaultDukaPriorities, daRowsFor: daRowsFor, KIND_LABEL: KIND_LABEL,
+    DAYS: DAYS, DAY_DATES: DAY_DATES, DAY_CAP: DAY_CAP, WEEK_HOURS: WEEK_HOURS, METRICS: METRICS, PILLARS: PILLARS, pillarOf: pillarOf, pillarOfP: pillarOfP, blockText: blockText, ownedByDA: ownedByDA, defaultDukaPriorities: defaultDukaPriorities, daRowsFor: daRowsFor, KIND_LABEL: KIND_LABEL, BASES: BASES, modeOf: modeOf, kindOf: kindOf,
     REGION_DEFS: REGION_DEFS, generateData: generateData, defaultPriorities: defaultPriorities,
     calcTA: calcTA, computeRegion: computeRegion, aggregate: aggregate, focusOf: focusOf, reviewUnit: reviewUnit, history: history, histUnit: histUnit, weekCheck: weekCheck, normCheck: normCheck,
     allocateZone: allocateZone, planTA: planTA, TRAVEL_H: TRAVEL_H, paceAt: paceAt, sum: sum

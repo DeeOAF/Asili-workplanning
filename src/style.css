@@ -993,3 +993,27 @@ body::before { background: var(--bg); }
 .edit .field .hint { font-size: 12.5px; color: var(--ink-2); font-weight: 400; text-transform: none; letter-spacing: 0; margin-top: 4px; display: block; }
 .notewarn:empty { display: none; }
 .notewarn { margin-top: 8px; font-size: 13px; padding: 8px 10px; border-radius: 6px; background: #FFF4D6; border-left: 3px solid #E0A100; color: var(--ink); }
+
+/* Priority card as one sentence (Dec 2026): name and weight, the target, an optional daily minimum, the rest folded away */
+.pe { gap: 10px; }
+.pe-head { display: flex; align-items: center; gap: 12px; }
+.pe-head .pico { width: 38px; height: 38px; } .pe-head .pico svg { width: 20px; height: 20px; }
+.pe-title { flex: 1; min-width: 0; font: 600 17px/1.3 var(--font-head); color: var(--ink); border: 1px solid transparent; background: transparent; border-radius: 6px; padding: 6px 8px; margin-left: -8px; }
+.pe-title:hover { border-color: var(--line); } .pe-title:focus { border-color: var(--t-green); background: var(--surface); }
+.pe-w input[type=range] { width: 130px; } .pe-w b { min-width: 42px; text-align: right; }
+.pe-line { display: grid; grid-template-columns: 116px minmax(0, 1fr); gap: 10px; align-items: baseline; }
+.pe-k { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); padding-top: 9px; }
+.pe-s { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 15px; color: var(--ink-2); }
+.pe-s select, .pe-s input { font-size: 15px; }
+.pe-n { width: 76px; } .pe-n.pe-kes { width: 120px; }
+.pe-u { color: var(--ink); }
+.pe-hint { font-size: 13px; color: var(--ink-3); flex-basis: 100%; }
+.pe .readas { background: var(--t-green-20); color: var(--t-green-dark); font-size: 14px; }
+.pe-more > summary { cursor: pointer; font-size: 13.5px; color: var(--ink-2); padding: 4px 0; }
+.pe-more[open] { display: flex; flex-direction: column; gap: 10px; }
+.pe-row2 { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: flex-end; justify-content: space-between; }
+@media (max-width: 720px) {
+  .pe-line { grid-template-columns: 1fr; gap: 4px; } .pe-k { padding-top: 0; }
+  .pe-head { flex-wrap: wrap; } .pe-w { width: 100%; } .pe-w input[type=range] { flex: 1; width: auto; }
+}
+.fixedh > summary { cursor: pointer; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
