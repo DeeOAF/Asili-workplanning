@@ -1100,6 +1100,11 @@ body::before { background: var(--bg); }
   .po-rank { font-size: 15px; }
 }
 
+/* Priorities: the pillar is chosen first, on each card and when adding one */
+.pe-add { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding-top: 10px; border-top: 1px solid var(--line, #e6e6e6); font-size: 14px; color: var(--ink-2); }
+.pe-add .field span { font-size: 14px; text-transform: none; letter-spacing: 0; color: var(--ink-2); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
 </style>
 <div id="app"></div>
 <script>
@@ -2543,6 +2548,14 @@ body::before { background: var(--bg); }
 
   /* RM priorities editor */
   function pillarOpts(p) { var cur = WP.pillarOfP(p); return Object.keys(WP.PILLARS).map(function (k) { return '<option value="' + k + '"' + (k === cur ? ' selected' : '') + '>' + esc(WP.PILLARS[k].label) + '</option>'; }).join(''); }
+  // measure options for the TA set: the chosen pillar's own measures first, then the rest
+  function measureOpts(pil, cur) {
+    var ks = Object.keys(M).filter(function (k) { return !WP.ownedByDA(k); });
+    var own = ks.filter(function (k) { return WP.pillarOf(k) === pil; }), rest = ks.filter(function (k) { return WP.pillarOf(k) !== pil; });
+    function o(k) { return '<option value="' + k + '"' + (k === cur ? ' selected' : '') + '>' + esc(M[k].label) + '</option>'; }
+    return (own.length ? '<optgroup label="' + esc(WP.PILLARS[pil].label) + ' measures">' + own.map(o).join('') + '</optgroup>' : '') +
+      '<optgroup label="' + (own.length ? 'Other measures' : 'Measures') + '">' + rest.map(o).join('') + '</optgroup>';
+  }
   function unitOpts(p, i) {
     var m = M[p.metric], md = WP.modeOf(p), num = m.kind === 'rule' ? 'groups each' : m.unit === 'KES' ? 'KES each' : m.unit + ' each';
     if (!m.of) return '<span class="pe-u">' + esc(num) + '</span>';
@@ -2550,14 +2563,17 @@ body::before { background: var(--bg); }
       '<option value="pct"' + (md === 'pct' ? ' selected' : '') + '>% ' + esc(WP.BASES[m.of].label) + '</option>' +
       '<option value="num"' + (md === 'num' ? ' selected' : '') + '>' + esc(num) + '</option></select>';
   }
+  function addPil() { return S.addPillar || 'enrolment'; }
   function editorCard(p, i, n) {
     var m = M[p.metric], rule = m.kind === 'rule';
     var h = '<article class="panel edit pe" data-card="' + i + '">' +
       '<div class="pe-head">' + pIcon(p) + '<input class="pe-title" type="text" id="t' + i + '" data-f="title" data-i="' + i + '" value="' + esc(p.title) + '" aria-label="Priority name">' +
       '<div class="wt pe-w"><input type="range" id="r' + i + '" min="0" max="100" step="5" data-f="weight" data-i="' + i + '" value="' + p.weight + '" aria-label="Weight"><b class="num" id="wv' + i + '">' + p.weight + '%</b></div></div>';
+    // the pillar comes first: it groups the measures offered below
+    h += '<div class="pe-line"><span class="pe-k">Pillar</span><div class="pe-s"><select id="pl' + i + '" data-f="pillar" data-i="' + i + '" aria-label="Pillar" required>' + pillarOpts(p) + '</select>' +
+      (WP.pillarOfP(p) !== WP.pillarOf(p.metric) ? '<span class="pe-hint">' + esc(M[p.metric].label) + ' usually sits under ' + esc(WP.PILLARS[WP.pillarOf(p.metric)].label) + '.</span>' : '') + '</div></div>';
     // the target as one sentence: what to count, how much (a percentage of a data set or a number each), by when
-    h += '<div class="pe-line"><span class="pe-k">Target</span><div class="pe-s"><select id="m' + i + '" data-f="metric" data-i="' + i + '" aria-label="What to count">';
-    Object.keys(M).forEach(function (k) { if (WP.ownedByDA(k)) return; h += '<option value="' + k + '"' + (k === p.metric ? ' selected' : '') + '>' + esc(M[k].label) + '</option>'; });
+    h += '<div class="pe-line"><span class="pe-k">Target</span><div class="pe-s"><select id="m' + i + '" data-f="metric" data-i="' + i + '" aria-label="What to count">' + measureOpts(WP.pillarOfP(p), p.metric);
     h += '</select>' + (rule ? '<span>for</span><input type="number" class="pe-n" id="dy' + i + '" min="1" step="1" data-f="days" data-i="' + i + '" value="' + (p.days || 30) + '" aria-label="Days without contact"><span>days or more. Reach</span>' : '') +
       '<input type="number" class="pe-n' + (m.unit === 'KES' && WP.modeOf(p) === 'num' ? ' pe-kes' : '') + '" id="g' + i + '" min="0" step="1" data-f="target" data-i="' + i + '" value="' + p.target + '" aria-label="Target">' + unitOpts(p, i) +
       '<span>by</span><select id="d' + i + '" data-f="deadline" data-i="' + i + '" aria-label="Deadline">';
@@ -2570,9 +2586,9 @@ body::before { background: var(--bg); }
       h += '</select>' + (p.norm ? '<span class="pe-hint">Each TA’s plan puts at least this many on every day until the target is met.</span>' : '') + '</div></div>';
     }
     h += '<div class="readas" id="ra' + i + '">' + esc(plainRead(p)) + '</div>' +
-      '<details class="pe-more"' + (S.openMore === 'data-how|' + i ? ' open' : '') + '><summary>Note to staff, how-to lines, pillar' + (n > 1 ? ', remove' : '') + '</summary>' +
+      '<details class="pe-more"' + (S.openMore === 'data-how|' + i ? ' open' : '') + '><summary>Note to staff, how-to lines' + (n > 1 ? ', remove' : '') + '</summary>' +
       '<label class="field"><span>Note to staff</span><textarea rows="2" id="x' + i + '" data-f="text" data-i="' + i + '" aria-describedby="xh' + i + '">' + esc(p.text) + '</textarea><small class="hint" id="xh' + i + '">Staff read this word for word. The engine doesn’t read it.</small></label>' +
-      howEditHTML(p.how, 'data-how', i) + '<div class="pe-row2"><label class="field"><span>Pillar</span><select id="pl' + i + '" data-f="pillar" data-i="' + i + '" required>' + pillarOpts(p) + '</select></label>' +
+      howEditHTML(p.how, 'data-how', i) + '<div class="pe-row2">' +
       (n > 1 ? '<button class="btn small" data-act="remove" data-i="' + i + '">Remove priority</button>' : '') + '</div></details>' +
       '<div class="notewarn" id="nw' + i + '" role="status">' + noteWarnHTML(p) + '</div></article>';
     return h;
@@ -2655,9 +2671,10 @@ body::before { background: var(--bg); }
     l.forEach(function (p, i) { h += editorCard(p, i, l.length); });
     h += '<div class="panel" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><span id="totalBox">' + totalHTML() + '</span>' +
       '<button class="btn small" data-act="balance">Balance to 100</button>' +
-      '<span style="flex:1"></span><label class="field" style="flex-direction:row;align-items:center;gap:8px"><span>Add</span><select id="addMetric">';
-    Object.keys(M).forEach(function (k) { h += '<option value="' + k + '">' + esc(M[k].label) + '</option>'; });
-    h += '</select></label><button class="btn small" data-act="add"' + (l.length >= 5 ? ' disabled' : '') + '>Add priority</button><button class="btn small" data-act="reset">Reset region</button></div></div>';
+      '<span style="flex:1"></span><button class="btn small" data-act="reset">Reset region</button><div class="pe-add"><span>Add a priority under</span><label class="field" style="flex-direction:row;align-items:center;gap:8px"><span class="sr-only">Pillar</span><select id="addPillar" aria-label="Pillar for the new priority">' +
+      Object.keys(WP.PILLARS).filter(function (k) { return k !== 'duka'; }).map(function (k) { return '<option value="' + k + '"' + (k === addPil() ? ' selected' : '') + '>' + esc(WP.PILLARS[k].label) + '</option>'; }).join('') +
+      '</select></label><label class="field" style="flex-direction:row;align-items:center;gap:8px"><span>measuring</span><select id="addMetric" aria-label="Measure for the new priority">' + measureOpts(addPil(), '');
+    h += '</select></label><button class="btn small" data-act="add"' + (l.length >= 5 ? ' disabled' : '') + '>Add</button>' + (l.length >= 5 ? '<span class="pe-hint">Five priorities at most.</span>' : '') + '</div></div></div>';
     h += '<div style="display:flex;flex-direction:column;gap:14px">' + (S.role === 'rm' || S.role === 'ta' ? forYouHTML(reg, l) : '<div class="panel"><h3>Will it fit in a TA’s week?</h3>' + fitHTML() + '</div>') + '</div></div></fieldset>';
     return h;
   }
@@ -4958,7 +4975,7 @@ body::before { background: var(--bg); }
     }
     if (act === 'add') {
       var k = $('addMetric').value; S.uid++;
-      l.push({ id: 'n' + S.uid, metric: k, pillar: WP.pillarOf(k), title: M[k].label, text: 'New priority for the week.', target: defaultTarget(k), deadline: 4, weight: 0, norm: 0, aud: {}, days: M[k].kind === 'rule' ? 30 : undefined });
+      l.push({ id: 'n' + S.uid, metric: k, pillar: addPil(), title: M[k].label, text: 'New priority for the week.', target: defaultTarget(k), deadline: 4, weight: 0, norm: 0, aud: {}, days: M[k].kind === 'rule' ? 30 : undefined });
       return render();
     }
     if (act === 'reset') { S.prios[S.region] = WP.defaultPriorities(S.region); S.prio = null; return render(); }
@@ -5061,6 +5078,7 @@ body::before { background: var(--bg); }
     if (t.id === 'regSel') { S.rvArea = null; S.rvZone = null; S.tu = null; S.accArea = null; S.accEdit = null; S.sArea = null; S.sZone = null; S.sTa = null; }
     if (t.id === 'unitSel') { leaveEdit(); if (S.role === 'ac') S.sArea = t.value; else if (S.role === 'ta') S.sTa = t.value; else S.sZone = t.value; S.accEdit = null; S.tu = null; S.rvArea = null; S.rvZone = null; S.zone = null; S.ta = null; return render(); }
     if (t.id === 'regSel') { S.region = t.value; S.zone = null; S.ta = null; S.prio = null; return render(); }
+    if (t.id === 'addPillar') { S.addPillar = t.value; return render(); }
     if (t.id === 'zoneSel') { S.zone = t.value; return render(); }
     if (t.id === 'taSel') { S.ta = t.value; S.zone = DATA.byId[t.value].zoneId; return render(); }
     var f = t.dataset.f; if (!f) return;

@@ -1088,3 +1088,8 @@ body::before { background: var(--bg); }
   .lb li .mv { grid-column: 2; grid-row: 2; }
   .po-rank { font-size: 15px; }
 }
+
+/* Priorities: the pillar is chosen first, on each card and when adding one */
+.pe-add { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding-top: 10px; border-top: 1px solid var(--line, #e6e6e6); font-size: 14px; color: var(--ink-2); }
+.pe-add .field span { font-size: 14px; text-transform: none; letter-spacing: 0; color: var(--ink-2); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
