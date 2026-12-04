@@ -1039,3 +1039,12 @@ body::before { background: var(--bg); }
 .mtab { width: 100%; }
 .sumtxt { white-space: pre-wrap; font: 14px/1.5 var(--font-body); background: var(--t-sand-20); border-radius: 8px; padding: 14px 16px; margin: 12px 0; max-width: 680px; overflow-wrap: anywhere; }
 @media (max-width: 720px) { .howedit li { grid-template-columns: 1fr; } }
+
+/* Tab bar uses the width (Dec 2026): extra views sit in the bar after a divider when they fit, the rest stay under More */
+@media (min-width: 721px) { .tabs .tgb { flex-wrap: nowrap; } .tabs .tgb > button { white-space: nowrap; } }
+.tab-sep { width: 1px; align-self: stretch; margin: 8px 6px; background: var(--line); flex: none; }
+.tabs .tgb > button.tab-x { font-size: 15px; font-weight: 500; color: var(--ink-2); gap: 6px; }
+.tabs .tgb > button.tab-x .tab-ic svg { width: 18px; height: 18px; }
+.tabs .tgb > button.tab-x[aria-selected="true"] { color: var(--ink); font-weight: 600; }
+.tabs .tgb > [hidden], .more-m [hidden] { display: none !important; }
+@media (min-width: 721px) { #tabs .tgb { flex: 1 1 auto; min-width: 0; } }

@@ -1051,6 +1051,15 @@ body::before { background: var(--bg); }
 .sumtxt { white-space: pre-wrap; font: 14px/1.5 var(--font-body); background: var(--t-sand-20); border-radius: 8px; padding: 14px 16px; margin: 12px 0; max-width: 680px; overflow-wrap: anywhere; }
 @media (max-width: 720px) { .howedit li { grid-template-columns: 1fr; } }
 
+/* Tab bar uses the width (Dec 2026): extra views sit in the bar after a divider when they fit, the rest stay under More */
+@media (min-width: 721px) { .tabs .tgb { flex-wrap: nowrap; } .tabs .tgb > button { white-space: nowrap; } }
+.tab-sep { width: 1px; align-self: stretch; margin: 8px 6px; background: var(--line); flex: none; }
+.tabs .tgb > button.tab-x { font-size: 15px; font-weight: 500; color: var(--ink-2); gap: 6px; }
+.tabs .tgb > button.tab-x .tab-ic svg { width: 18px; height: 18px; }
+.tabs .tgb > button.tab-x[aria-selected="true"] { color: var(--ink); font-weight: 600; }
+.tabs .tgb > [hidden], .more-m [hidden] { display: none !important; }
+@media (min-width: 721px) { #tabs .tgb { flex: 1 1 auto; min-width: 0; } }
+
 </style>
 <div id="app"></div>
 <script>
@@ -2141,6 +2150,8 @@ body::before { background: var(--bg); }
   };
   /* line icons for headers: one weight, round caps, like the brandbook's illustrations */
   var UIC = {
+    msg: '<path d="M5 6.5h14a1.5 1.5 0 0 1 1.5 1.5v7a1.5 1.5 0 0 1-1.5 1.5H10l-4 3v-3H5A1.5 1.5 0 0 1 3.5 15V8A1.5 1.5 0 0 1 5 6.5z"/><path d="M7.5 10.5h9M7.5 13h6"/>',
+    cog: '<circle cx="12" cy="12" r="3"/><path d="M12 3.5v2.2M12 18.3v2.2M3.5 12h2.2M18.3 12h2.2M6 6l1.6 1.6M16.4 16.4 18 18M6 18l1.6-1.6M16.4 7.6 18 6"/>',
     target: '<circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="0.8"/>',
     pin: '<path d="M12 20s-6-5.3-6-10a6 6 0 0 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="10" r="2.2"/>',
     shop: '<path d="M4.5 9.5l1.3-4h12.4l1.3 4M4.5 9.5c0 1.3 1 2.2 2.5 2.2s2.5-.9 2.5-2.2c0 1.3 1 2.2 2.5 2.2s2.5-.9 2.5-2.2c0 1.3 1 2.2 2.5 2.2s2.5-.9 2.5-2.2M6 11.6v7.4h12v-7.4M10 19v-4h4v4"/>',
@@ -4314,13 +4325,33 @@ body::before { background: var(--bg); }
       h += '<button data-tab="' + t + '" aria-selected="' + (t === S.tab) + '"><span class="tab-ic">' + uic(t === 'home' ? (S.role === 'ta' || S.role === 'da' ? 'calendar' : 'home') : t === 'priorities' ? 'target' : 'check') + '</span><span class="tl-long">' + esc(tabLabel(t)) + '</span><span class="tl-short" aria-hidden="true">' + esc(t === 'team' ? 'Flags' : tabLabel(t)) + '</span>' + (n ? ' <span class="badge" aria-label="' + n + ' waiting">' + n + '</span>' : '') + '</button>';
     });
     var more = allowed.filter(function (t) { return MAIN_TABS.indexOf(t) < 0; });
+    // on a wide screen the most used of these sit in the bar too; fitTabs() hides the ones that do not fit
+    var promo = PROMOTE.filter(function (t) { return more.indexOf(t) >= 0; });
+    if (promo.length) h += '<span class="tab-sep" aria-hidden="true"></span>' + promo.map(function (t) { return '<button class="tab-x" data-tab="' + t + '" aria-selected="' + (t === S.tab) + '"><span class="tab-ic">' + uic((VHEAD[t] || ['info'])[0]) + '</span>' + esc(tabLabel(t)) + '</button>'; }).join('');
     if (more.length) {
       var inMore = more.indexOf(S.tab) >= 0;
       h += '<details class="more"><summary' + (inMore ? ' class="on"' : '') + '>More' + (inMore ? '<span class="tl-more">: ' + esc(tabLabel(S.tab)) + '</span>' : '') + '</summary><div class="more-m">' +
-        more.map(function (t) { return '<button data-tab="' + t + '" aria-selected="' + (t === S.tab) + '">' + esc(tabLabel(t)) + '</button>'; }).join('') +
+        more.map(function (t) { return '<button data-mt="' + t + '" data-tab="' + t + '" aria-selected="' + (t === S.tab) + '">' + esc(tabLabel(t)) + '</button>'; }).join('') +
         '<a class="more-ext" href="' + farmUrl() + '" target="_blank" rel="noopener">Farm Planner <span aria-hidden="true">↗</span><span class="sr"> (opens in a new tab)</span></a></div></details>';
     }
     return h + '</div>';
+  }
+  var PROMOTE = ['summary', 'engine', 'review', 'trend', 'cascade', 'week', 'overview', 'data'];
+  /* show as many extra views in the bar as fit; the rest stay under More (and phones keep the short bar) */
+  function fitTabs() {
+    var bar = document.querySelector('#tabs .tgb'); if (!bar) return;
+    var xs = [].slice.call(bar.querySelectorAll('.tab-x')), sep = bar.querySelector('.tab-sep'), more = bar.querySelector('.more');
+    var phone = window.matchMedia && window.matchMedia('(max-width: 720px)').matches;
+    xs.forEach(function (x) { x.hidden = phone; });
+    // the bar is a flex item that grows with its content, so measure against the room the tab row really has
+    var box = $('tabs'), cs = getComputedStyle(box), room = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    if (!phone) for (var i = xs.length - 1; i >= 0 && bar.scrollWidth > room + 1; i--) xs[i].hidden = true;
+    var shown = xs.filter(function (x) { return !x.hidden; }).map(function (x) { return x.dataset.tab; });
+    if (sep) sep.hidden = !shown.length;
+    if (!more) return;
+    [].slice.call(more.querySelectorAll('[data-mt]')).forEach(function (b) { b.hidden = shown.indexOf(b.dataset.mt) >= 0; });
+    var sum = more.querySelector('summary'), inBar = shown.indexOf(S.tab) >= 0;
+    if (inBar && sum) { sum.classList.remove('on'); var tm = sum.querySelector('.tl-more'); if (tm) tm.remove(); }
   }
   function whoOptions() {
     var h = '';
@@ -4348,8 +4379,8 @@ body::before { background: var(--bg); }
     }).join('');
   }
 
-  var VHEAD = { summary: ['chart', 'Track', 'The morning message, drafted from the data: the day’s average, the top TAs and zones, the target and the how-to lines. All figures are made up.'],
-    engine: ['chart', 'Track', 'One priority, followed from each TA’s numbers to their week’s plan and up to the region. All figures are made up.'],
+  var VHEAD = { summary: ['msg', 'Track', 'The morning message, drafted from the data: the day’s average, the top TAs and zones, the target and the how-to lines. All figures are made up.'],
+    engine: ['cog', 'Track', 'One priority, followed from each TA’s numbers to their week’s plan and up to the region. All figures are made up.'],
     priorities: ['target', 'Plan', 'Set the week’s priorities, accept them or adjust the weights.'],
     team: ['check', 'Act', 'Actions your TAs and Duka Assistants say they cannot do as planned, with their reasons.'],
     overview: ['globe', 'More', 'Every region side by side, with what each RM set.'],
@@ -4372,7 +4403,7 @@ body::before { background: var(--bg); }
     $('wkSel').innerHTML = WEEKS.map(function (w, i) { return '<option value="' + i + '">' + wkLabel(i) + ' · ' + w[2] + ' · ' + wkStatus(i) + '</option>'; }).join('');
     $('wkSel').value = String(S.wk); $('dayCtl').hidden = S.wk !== 1; $('daySel').value = String(S.day);
     $('path').innerHTML = pathHTML();
-    $('tabs').innerHTML = tabsHTML();
+    $('tabs').innerHTML = tabsHTML(); fitTabs(); requestAnimationFrame(fitTabs);
     $('view').innerHTML = viewHead() + ((S.wk !== 1 && S.tab !== 'priorities' && S.tab !== 'data' && S.tab !== 'home') ? offWeek() : VIEWS[S.tab]());
     try { history.replaceState(null, '', '#' + S.tab); } catch (e) { /* hash is a convenience only */ }
   }
@@ -4737,6 +4768,8 @@ body::before { background: var(--bg); }
     document.addEventListener('click', function (e) { onClick(e); scheduleSave(); });
     document.addEventListener('input', function (e) { onInput(e); scheduleSave(); });
     document.addEventListener('change', function (e) { onChange(e); scheduleSave(); });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitTabs); // labels change width once the web fonts load
+    var fitT = null; window.addEventListener('resize', function () { cancelAnimationFrame(fitT); fitT = requestAnimationFrame(fitTabs); });
     window.addEventListener('hashchange', function () { var x = (location.hash || '').replace('#', ''); if (VIEWS[x] && x !== S.tab) { S.tab = x; render(); } });
     render();
     connectSave();
