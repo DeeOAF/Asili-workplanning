@@ -116,9 +116,21 @@
       how: [{ text: 'Invite every GL in the territory a week ahead.', url: '' }, { text: 'Use the enrolment training deck for the main session.', url: '' }] }];
   }
 
+  /* ---------- the regional architecture (Asili Regional Staff Placement, Regional Architecture tab, 10 Mar 2026) ----------
+     Structure only: zone (one duka each), area code, minimum territory credit (KES thousands), minimum repaid %,
+     duka open on Saturday (S) or Sunday (U), TA count, IC count, territories (the rest are vacant), Rahisi variant B.
+     No staff names: every person in the prototype is made up. */
+  var ARCH = "Kikoneni,CTA01,1000,85,S,0,0,2,\nKwale,CTA01,1000,85,S,2,0,2,\nMamba,CTA01,1000,85,S,0,1,2,\nMkongani,CTA01,1000,85,S,2,0,2,\nMsambweni,CTA01,1000,85,S,2,0,2,\nDzitsoni,CTA02,1000,85,S,1,1,2,\nKakanjuni,CTA02,1000,85,S,1,0,2,\nKidutani,CTA02,1000,85,S,2,0,2,\nMaereni,CTA02,1000,85,S,1,0,1,\nMatanomane,CTA02,1000,85,S,1,1,2,\nAmukura,LWA01,2000,89,S,7,1,8,\nKimwanga,LWA01,2000,89,S,7,0,7,\nMalaba,LWA01,2000,89,S,8,0,8,\nMungatsi,LWA01,2000,89,S,5,0,5,\nMyanga,LWA01,2000,89,S,5,1,6,\nBungoma,LWA02,2000,89,S,3,0,3,\nDorofu,LWA02,2000,89,S,5,0,6,\nMateka,LWA02,2000,89,S,3,0,3,\nNandolia,LWA02,2000,89,S,4,0,4,\nSang'alo,LWA02,2000,89,S,2,0,2,\nChegulo,LWA03,2000,89,S,4,0,4,\nIkoli,LWA03,2000,89,S,2,1,3,\nButere,LWA09,2000,89,S,7,0,7,\nMalava,LWA03,2000,89,S,7,0,7,\nSamitsi,LWA03,2000,89,S,6,0,6,\nIngotse,LWA04,2000,89,S,5,0,5,\nKakamega,LWA04,2000,89,S,5,0,5,\nKakunga,LWA04,2000,89,S,7,0,7,\nLukume,LWA04,2000,89,S,4,0,4,\nShinyalu,LWA04,2000,89,S,4,0,4,\nEjinja,LWA05,2000,89,S,4,0,4,\nKabula,LWA05,2000,89,S,2,0,2,\nMumias,LWA05,2000,89,S,5,0,5,\nMusamba,LWA05,2000,89,S,2,0,2,\nNasianda,LWA05,2000,89,S,4,0,4,\nBusia,LWA06,2000,89,S,4,0,4,\nMalanga,LWA06,2000,89,S,3,1,4,\nMatayos,LWA06,2000,89,S,2,0,2,\nObekai,LWA06,2000,89,S,3,0,3,\nBumala,LWA07,2000,89,S,5,0,5,\nButula,LWA07,2000,89,S,6,0,6,\nFunyula,LWA07,2000,89,S,4,0,4,\nKonyango,LWA07,2000,89,S,4,0,4,\nUgunja,LWA07,2000,89,S,4,0,4,\nBondo,LWA08,2000,89,S,2,0,3,\nNyangoma Kogelo,LWA08,2000,89,S,2,0,2,\nSiaya,LWA08,2000,89,S,4,0,4,\nUkwala,LWA08,2000,89,S,3,0,3,\nUranga,LWA08,2000,89,S,3,0,3,\nBuhuru,LWA09,2000,89,S,8,0,8,\nBukura,LWA09,2000,89,S,4,1,5,\nMalaha,LWA09,2000,89,S,4,0,4,\nShianda,LWA09,2000,89,S,4,0,5,\nShiatsala,LWA09,2000,89,S,5,0,5,\nBarko,LWA10,2000,89,S,3,0,3,\nMulwanda,LWA10,2000,89,S,8,0,8,\nSiala,LWA10,2000,89,S,3,1,4,\nSirodha,LWA10,2000,89,S,5,0,5,\nYala,LWA10,2000,89,S,5,0,5,\nDaraja Mbili,LWA11,2000,89,S,0,1,2,\nKit Mikayi,LWA11,2000,89,S,2,0,3,\nLuanda,LWA11,2000,89,S,6,0,6,\nMadiany,LWA11,2000,89,S,3,0,3,\nNdori,LWA11,2000,89,S,2,0,2,\nDago,LWA12,2000,89,S,3,0,3,\nEsibuye,LWA12,2000,89,S,5,0,5,\nGambogi,LWA12,2000,89,S,4,0,4,\nMajengo,LWA12,2000,89,S,8,0,9,\nMamboleo,LWA12,2000,89,S,1,0,1,\nEmasatsi,LWA13,2000,89,S,5,0,5,\nKhayega,LWA13,2000,89,S,6,0,6,\nKilingili,LWA13,2000,89,S,4,0,4,\nMudete,LWA13,2000,89,S,5,0,5,\nShimanyiro,LWA13,2000,89,S,3,0,3,\nSiekuti,LWA13,2000,89,S,2,0,2,\nChepsonoi,LWA14,1700,89,S,3,0,3,\nCheptulu,LWA14,1700,89,S,3,0,3,\nKaptumo,LWA14,1700,89,S,2,0,2,\nKaseta,LWA14,1700,89,S,2,0,3,\nKobujoi,LWA14,1700,89,S,2,0,3,\nKisia,LWA14,1700,89,S,3,0,3,\nSerem,LWA14,1700,89,S,3,0,3,\nKiengu,MKA01,1500,87,S,1,0,1,B\nMaua,MKA01,1500,87,S,0,1,1,B\nMikinduri,MKA01,1500,87,S,2,0,2,B\nMulika,MKA01,1500,87,S,1,0,1,B\nMuriri,MKA01,1500,87,S,2,0,2,B\nChaaria,MKA02,1500,87,S,3,0,3,B\nGiaki,MKA01,1500,87,S,2,1,3,B\nMaili Saba B,MKA02,1500,87,S,1,0,1,B\nKibirichia,MKA02,1500,87,S,2,0,2,B\nKiirua,MKA02,1500,87,S,2,0,2,B\nKianjai,MKA01,1500,87,S,2,0,2,B\nMeru,MKA02,1500,87,S,3,0,3,B\nKeria,MKA03,1500,87,S,3,0,3,B\nMitunguu,MKA02,1500,87,S,3,0,3,B\nNkubu,MKA03,1500,87,S,2,0,2,B\nKaanwa,MKA03,1500,87,S,1,0,1,B\nKibugua,MKA03,1500,87,S,1,0,1,B\nKarurumo,MKA03,1500,87,S,1,0,1,B\nKianjokoma,MKA04,1500,87,S,1,0,1,\nRunyenjes,MKA03,1500,87,S,1,0,1,B\nEmbu,MKA04,1500,87,S,2,0,2,\nKibugu,MKA04,1500,87,S,1,0,1,\nKithimu,MKA04,1500,87,S,1,0,1,\nUgweri,MKA03,1500,87,S,1,0,1,B\nGategi,MKA04,1500,87,S,1,0,1,\nGatunyu,MKA05,1500,87,S,1,0,1,\nKenol,MKA05,1500,87,S,2,0,2,\nWang'uru,MKA04,1500,87,S,1,0,1,\nKutus,MKA06,1500,87,S,2,0,2,\nBaricho,MKA06,1500,87,S,2,0,2,\nKaratina,MKA06,1500,87,S,4,0,4,\nKerugoya,MKA06,1500,87,S,2,0,2,\nSagana,MKA06,1500,87,S,2,0,2,\nGatitu,MKA07,1500,87,S,1,0,1,\nKangema,MKA07,1500,87,S,0,1,1,\nMukurweini,MKA07,1500,87,S,4,0,4,\nOthaya,MKA07,1500,87,S,1,0,1,\nWamagana,MKA07,1500,87,S,2,0,2,\nKangari,MKA05,1500,87,S,1,0,1,\nKirere,MKA05,1500,87,S,2,0,2,\nMaragua,MKA05,1500,87,S,1,0,2,\nSaba Saba,MKA05,1500,87,S,1,1,2,\nKangundo,MKA08,1500,87,S,1,0,1,B\nKithimani,MKA08,1500,87,S,1,0,1,B\nKitui Central,MKA08,1500,87,S,1,0,1,B\nKathiani,MKA08,1500,87,S,1,0,1,B\nMachakos,MKA08,1500,87,S,1,0,2,B\nWamunyu,MKA08,1500,87,S,1,0,1,B\nAthi Town,MKA09,1500,87,S,0,1,1,B\nKathonzweni,MKA09,1500,87,S,1,0,1,B\nKola,MKA09,1500,87,S,1,0,1,B\nMbooni,MKA09,1500,87,S,1,0,1,B\nMukuyuni,MKA09,1500,87,S,1,0,1,B\nKiawara,MKA07,1500,87,S,1,0,1,\nKehancha,NZA01,1500,85,S,1,0,2,\nLolgorien,NZA01,1500,85,S,0,0,1,\nNtimaru,NZA01,1500,85,U,1,0,1,\nOgwedhi,NZA01,1500,85,S,1,0,1,\nOldanyati,NZA01,0,85,S,0,0,0,\nEnoosaen,NZA04,1500,85,S,1,0,1,\nGiribe,NZA02,1500,85,U,1,0,2,\nMabera,NZA02,1500,85,S,2,0,2,\nMasara,NZA02,1500,85,S,0,0,1,\nMigori,NZA01,1500,85,S,4,0,4,\nNyandema,NZA02,1500,85,U,1,0,1,\nGot Kojowi,NZA03,1500,85,S,2,0,2,\nHoma Bay,NZA03,1500,85,U,1,0,1,\nKobodo,NZA03,1500,85,U,2,0,2,\nMbita,NZA03,1500,85,S,1,0,1,\nNdhiwa,NZA03,1500,85,S,1,0,1,\nKandiege,NZA03,1500,85,S,3,0,3,\nOyani Masai,NZA01,1500,85,S,1,0,1,\nRanen,NZA06,1500,85,S,2,0,2,\nRiat,NZA03,1500,85,S,1,0,1,\nSiruti,NZA02,1500,85,S,1,0,1,\nUriri,NZA02,1500,85,U,3,0,3,\nNyamarambe,NZA06,1500,85,S,2,0,2,\nGesusu,NZA04,1500,85,U,2,0,3,\nKilgoris,NZA04,1500,85,U,1,0,1,\nMogunga,NZA04,1500,85,U,3,0,3,\nNyamache,NZA04,1500,85,S,1,0,1,\nOmogenda,NZA04,1500,85,U,2,0,2,\nMecheo,NZA10,1500,85,U,1,1,3,\nEtago,NZA05,1500,85,S,2,0,2,\nNyakeyo,NZA05,1500,85,S,1,0,1,\nOgembo,NZA05,1500,85,U,3,0,3,\nKisii,NZA05,1500,85,U,3,0,3,\nKegogi,NZA05,1500,85,S,3,0,3,\nNyamaiya,NZA13,1500,85,S,2,0,2,\nTabaka,NZA06,1500,85,S,2,0,2,\nMagina,NZA06,1500,85,U,1,0,1,\nNdege Oriedo,NZA06,1500,85,U,2,0,2,\nRodi,NZA07,1500,85,U,2,0,2,\nRongo,NZA06,1500,85,S,1,0,1,\nSuneka,NZA06,1500,85,U,2,0,3,\nGeturi Junction,NZA05,1500,85,S,2,0,2,\nMosocho,NZA07,1500,85,S,2,0,2,\nNyangiela,NZA07,1500,85,U,2,0,2,\nNyawita,NZA07,1500,85,U,1,0,1,\nOyugis,NZA07,1500,85,S,6,0,6,\nNdiru,NZA07,1500,85,S,4,0,4,\nKapsoit,NZA08,1500,85,S,3,0,3,\nAhero,NZA08,1500,85,S,1,0,1,\nAwasi,NZA08,1500,85,S,1,0,3,\nKatito,NZA08,1500,85,S,2,0,2,\nKoru,NZA08,1500,85,S,2,0,2,\nMuhoroni,NZA08,1500,85,U,2,0,2,\nGachuba,NZA09,1500,85,S,1,0,1,\nKemera,NZA05,1500,85,S,3,0,3,\nKeumbu,NZA09,1500,85,U,2,0,2,\nMosobeti,NZA09,1500,85,S,1,0,1,\nNyakongo,NZA09,1500,85,S,1,0,1,\nRigoma,NZA09,1500,85,S,1,0,1,\nKeroka,NZA09,1500,85,U,3,0,3,\nNyansiongo,NZA10,1500,85,U,2,0,2,\nChebole,NZA10,1500,85,S,2,0,2,\nMakimenyi,NZA10,1500,85,S,1,0,2,\nNdanai,NZA10,1500,85,S,2,0,2,\nSotik,NZA10,1500,85,U,2,0,2,\nTendwet Narok,NZA11,1500,85,S,1,0,1,\nBomet,NZA11,1500,85,S,2,0,2,\nLitein,NZA11,1500,85,S,1,1,2,\nMogogosiek,NZA11,1500,85,S,1,0,1,\nTendwet,NZA11,1500,85,S,1,0,1,\nMulot,NZA11,1500,85,S,0,1,1,\nKendu Bay,NZA12,1500,85,S,3,0,3,\nLida,NZA12,1500,85,S,2,0,2,\nNyamarimba,NZA12,1500,85,S,2,0,2,\nOlima,NZA12,1500,85,S,2,0,2,\nKadongo,NZA12,1500,85,S,5,0,5,\nKolweny,NZA12,1500,85,S,1,0,1,\nKebirigo,NZA13,1500,85,S,3,0,3,\nNyamusi,NZA13,1500,85,U,2,0,2,\nChepnyogaa,NZA13,1500,85,S,4,0,4,\nIkonge,NZA13,1500,85,U,2,0,2,\nKapsuser,NZA13,1500,85,U,2,0,2,\nSondu,NZA13,1500,85,S,5,1,6,\nChepkoiyo,RTA01,1500,87,S,3,0,3,\nChororget,RTA01,1500,87,S,1,0,1,\nFlax,RTA01,1500,87,S,2,1,3,\nIten,RTA01,1500,87,S,2,0,2,\nKapsaret,RTA01,1500,87,S,1,1,2,\nNaiberi,RTA01,1500,87,S,2,0,2,\nBaraton,RTA02,1500,87,S,3,0,3,\nBurnt Forest,RTA02,1500,87,S,2,0,2,\nKapsabet,RTA02,1500,87,S,3,0,3,\nMosoriot,RTA02,1500,87,S,3,0,3,\nOlessos,RTA02,1500,87,S,3,0,3,\nKapkuong,RTA03,1500,87,S,2,0,3,\nKibukwo,RTA03,1500,87,S,3,0,3,\nMeteitei,RTA03,1500,87,S,2,0,2,\nNandi Hills,RTA03,1500,87,S,2,0,2,\nSonghor,RTA03,1500,87,S,2,0,2,\nEldama Ravine,RTA04,1500,87,S,0,0,2,\nKamwosor,RTA04,1500,87,S,2,0,3,\nMlango Nne,RTA04,1500,87,S,1,0,1,\nMakutano Baringo,RTA04,1500,87,S,1,0,1,\nTorongo,RTA04,1500,87,S,0,0,1,\nBrooke Centre,RTA05,1500,87,S,2,0,2,\nChepseon,RTA05,1500,87,S,2,0,2,\nKipsirichet,RTA05,1500,87,S,2,0,2,\nMolo,RTA05,1500,87,S,1,0,1,\nMtaragon,RTA05,1500,87,S,1,0,1,\nKampi ya Moto,RTA06,1500,87,S,1,0,2,\nMau Narok,RTA06,1500,87,S,1,0,2,\nMogotio,RTA04,1500,87,S,1,0,1,\nNjoro,RTA06,1500,87,S,1,0,2,\nStoo Mbili,RTA06,1500,87,S,2,0,3,\nEngineer,RTA07,1500,87,S,1,0,1,\nKinungi,RTA07,1500,87,S,1,0,1,\nMurungaru,RTA07,1500,87,S,1,0,2,\nNarok,RTA07,1500,87,S,1,0,1,\nSuswa,RTA07,1500,87,S,1,0,1,\nMaili Kumi,RTA06,1500,87,S,1,0,1,\nNyahururu,RTA09,1500,87,S,1,0,2,\nSubukia,RTA06,1500,87,S,1,0,1,\nWiyumiririe,RTA08,1500,87,S,1,0,1,\nCharagita,RTA08,1500,87,S,1,0,1,\nDondori,RTA06,1500,87,S,2,0,2,\nKanjuiri,RTA08,1500,87,S,1,0,1,\nKasuku,RTA08,1500,87,S,2,0,2,\nMawingu,RTA08,1500,87,S,1,0,1,\nMiharati,RTA08,1500,87,S,0,0,0,\nOl Kalou,RTA08,1500,87,S,3,0,3,\nKinamba,RTA09,1500,87,S,1,0,2,\nMaralal,RTA09,1500,87,S,0,0,1,\nRumuruti,RTA09,1500,87,S,1,0,2,\nEndebes,UWA01,2000,89,S,2,0,3,\nKitale,UWA01,2000,89,S,6,0,6,\nKolongolo,UWA01,2000,89,S,4,0,4,\nMakutano,UWA01,2000,89,S,3,0,3,\nKiminini,UWA02,2000,89,S,7,0,7,\nKissawai,UWA01,2000,89,S,3,0,3,\nLukhome,UWA02,2000,89,S,1,1,2,\nMuroki,UWA02,2000,89,S,2,0,2,\nKachibora,UWA03,2000,89,S,3,0,3,\nKapcherop,UWA03,2000,89,S,2,0,2,\nKapsara,UWA03,2000,89,S,2,0,2,\nSibanga,UWA03,2000,89,S,3,0,3,\nChebarus,UWA04,2000,89,S,3,0,3,\nMaili Saba,UWA03,2000,89,S,5,0,5,\nMatunda,UWA04,2000,89,S,4,0,4,\nNdalu,UWA04,2000,89,S,4,0,4,\nNzoia Market,UWA04,2000,89,S,3,0,3,\nBugar,UWA05,1500,89,S,2,0,2,\nKabenes,UWA05,1500,89,S,3,0,3,\nKapkoros,UWA05,1500,89,S,0,0,1,\nKapsowar,UWA05,1500,89,S,1,0,1,\nMoiben,UWA05,1500,89,S,2,0,3,\nBrigadier,UWA06,2000,89,S,6,0,6,\nNasiandaN,UWA06,2000,89,S,6,0,6,\nPanpaper,UWA06,2000,89,S,9,0,9,\nSoy,UWA06,2000,89,S,5,0,6,\nMwamba,UWA06,2000,89,S,3,0,4,\nKamukuywa,UWA07,2000,89,S,6,0,6,\nKaptama,UWA07,2000,89,S,2,1,3,\nNaitiri,UWA02,2000,89,S,9,0,10,\nSikhendu,UWA02,2000,89,S,5,0,5,\nTongaren,UWA04,2000,89,S,4,0,4,\nKapkateny,UWA08,2000,89,S,2,0,2,\nKapsokwony,UWA08,2000,89,S,2,0,2,\nKimilili,UWA08,2000,89,S,8,0,8,\nKuywa,UWA08,2000,89,S,3,0,3,\nNamwela,UWA11,2000,89,S,2,0,3,\nKapsoo,UWA09,2000,89,S,2,0,2,\nKoromaiti,UWA09,2000,89,S,4,0,4,\nLukusi,UWA09,2000,89,S,3,0,3,\nLunyu,UWA09,2000,89,S,5,0,5,\nMukhonje,UWA09,2000,89,S,4,0,4,\nBokoli,UWA08,2000,89,S,4,0,4,\nBukembe,UWA10,2000,89,S,4,0,4,\nLuuya,UWA07,2000,89,S,3,0,3,\nMisikhu,UWA07,2000,89,S,6,0,6,\nWebuye,UWA07,2000,89,S,10,0,11,\nChelelemuk,UWA11,2000,89,S,8,0,8,\nCheptais,UWA11,2000,89,S,8,0,8,\nLwakhakha,UWA11,2000,89,S,4,0,4,\nMalakisi,UWA11,2000,89,S,6,0,8,\nNgenyilel,UWA12,2000,89,S,3,0,3,\nBaharini,UWA12,2000,89,S,3,0,3,\nKabiyet,UWA12,2000,89,S,4,0,4,\nKipkaren,UWA12,2000,89,S,1,1,2,\nLemoock,UWA12,2000,89,S,3,0,3,\nButonge,UWA10,2000,89,S,4,0,4,\nChwele,UWA10,2000,89,S,6,0,6,\nMayanja,UWA10,2000,89,S,6,0,6,\nNalondo,UWA10,2000,89,S,5,0,5,\nSirisia,UWA10,2000,89,S,3,0,3,";
+  var REGION_OF = { CTA: 'coast', LWA: 'lw', MKA: 'mkc', NZA: 'nyz', RTA: 'rift', UWA: 'uw' };
+  function archZones() {
+    return ARCH.split('\n').map(function (l) {
+      var f = l.split(',');
+      return { name: f[0], area: f[1], region: REGION_OF[f[1].slice(0, 3)], mtc: (+f[2]) * 1000, minRepaid: +f[3], dukaDay: f[4] === 'U' ? 'Sunday' : 'Saturday', ta: +f[5], ic: +f[6], terr: +f[7], variant: f[8] === 'B' ? 'Variant B' : 'Standard' };
+    });
+  }
   var REGION_DEFS = [
     {
-      id: 'mkc', name: 'Mount Kenya and Coast', rm: 'Njeri Mwangi', basis: 'Style taken from the weekly enrolment and repayment notes',
+      id: 'mkc', name: 'Mount Kenya', rm: 'Njeri Mwangi', basis: 'Style taken from the weekly enrolment and repayment notes',
       areas: [['Mt Kenya A', 'Caroline Wafula'], ['Mt Kenya B', 'Ibrahim Salim'], ['Meru', 'Kendi Mutua'], ['Embu', 'Muthoni Njagi'], ['Kirinyaga', 'Wanjiru Kariuki'], ['Murang\'a', 'Kamau Ndungu'], ['Kilifi', 'Rehema Baya'], ['Coast', 'Zawadi Mwalimu']],
       also: { AC: ['Review the Healthy Path with your ZSs and agree an execution plan for each zone.', 'Check progress every morning and support the lagging zones first.'],
               ZS: ['Help each TA build a workplan and pick the clients and GLs to start with.', 'Review progress with every TA each day.'] },
@@ -228,6 +240,12 @@
       ]
     }
   ];
+  // Coast is its own region in the architecture; until its RM sets priorities it starts from Mount Kenya's illustrative set
+  (function () {
+    var mk = REGION_DEFS[0];
+    REGION_DEFS.splice(1, 0, { id: 'coast', name: 'Coast', rm: 'Mwanaisha Hamisi', basis: 'Illustrative priorities: starts from the Mount Kenya set', also: mk.also,
+      prios: JSON.parse(JSON.stringify(mk.prios)), duka: JSON.parse(JSON.stringify(mk.duka)) });
+  })();
 
   /* ---------- random helpers ---------- */
   function mulberry32(a) {
@@ -267,18 +285,25 @@
     function village() { return pick(VIL_A) + pick(VIL_B); }
 
     var data = { regions: [], tas: [], byId: {}, seed: seed || 20261109 };
-    var idc = 0;
+    var idc = 0, featuredDone = false, ARCHZ = archZones();
 
     REGION_DEFS.forEach(function (rd) {
       var region = { id: rd.id, name: rd.name, rm: rd.rm, basis: rd.basis, also: rd.also, areas: [] };
-      var storyArea = rd.areas.length - 1; // last area carries the weak zone
-      rd.areas.forEach(function (ad, ai) {
-        var area = { id: rd.id + '-a' + (ai + 1), name: ad[0], ac: ad[1], zones: [], regionId: rd.id };
-        for (var zi = 0; zi < 5; zi++) {
+      // areas and zones as the regional architecture has them; zones with no territory are left out
+      var codes = [], byCode = {};
+      ARCHZ.forEach(function (z) { if (z.region !== rd.id || z.terr < 1) return; if (!byCode[z.area]) { byCode[z.area] = []; codes.push(z.area); } byCode[z.area].push(z); });
+      codes.sort();
+      var storyArea = codes.length - 1; // last area carries the weak zone
+      codes.forEach(function (code, ai) {
+        var area = { id: rd.id + '-a' + (ai + 1), name: code, code: code, ac: personName(), zones: [], regionId: rd.id };
+        byCode[code].forEach(function (az, zi) {
           var zoneEffect = (ai === storyArea && zi === 1) ? 0.58 : 0.82 + rand() * 0.36;
-          var zone = { id: area.id + '-z' + (zi + 1), name: ad[0] + ' Z' + (zi + 1), zs: personName(), tas: [], areaId: area.id, regionId: rd.id, effect: zoneEffect };
-          for (var ti = 0; ti < 3; ti++) {
-            var featured = (rd.id === 'mkc' && ai === 0 && zi === 0 && ti === 2);
+          var zone = { id: area.id + '-z' + (zi + 1), name: az.name, zs: personName(), tas: [], areaId: area.id, regionId: rd.id, effect: zoneEffect,
+            mtc: az.mtc, minRepaid: az.minRepaid, dukaDay: az.dukaDay, variant: az.variant, nTA: az.ta, nIC: az.ic, nVac: Math.max(0, az.terr - az.ta - az.ic) };
+          for (var ti = 0; ti < az.terr; ti++) {
+            var staff = ti < az.ta ? 'TA' : ti < az.ta + az.ic ? 'IC' : 'vacant';
+            var featured = !featuredDone && rd.id === 'mkc' && staff === 'TA' && az.terr >= 3 && ti === 1;
+            if (featured) featuredDone = true;
             var f = clip((1 + 0.22 * randn()) * zoneEffect, 0.3, 1.7);
             if (featured) f = 0.86;
             var S = { clients: rint(340, 460), groups: rint(85, 115), scoped: 25 }; // one GL per group
@@ -318,7 +343,7 @@
             });
             // credit sales and the HVC client list come from their own hash streams, so no other number moves
             var hk = rd.id + ai + zi + ti, hs4 = hashRng('sales|' + hk);
-            S.sales = Math.round((1800000 + hs4() * 1000000) / 10000) * 10000;
+            S.sales = az.mtc || 1500000; // the zone's minimum territory credit is each territory's season credit target
             A0.sales = Math.round(S.sales * clip(0.32 + 0.08 * gauss('sa0|' + hk), 0.12, 0.6) / 1000) * 1000;
             pool.sales = Math.max(0, S.sales - A0.sales);
             daily.sales = [0, 1, 2, 3, 4, 5].map(function (di) { return Math.round(METRICS.sales.mean * f * (di === 5 ? 0.4 : 1) * clip(1 + 0.35 * gauss('sd|' + hk + '|' + di), 0.2, 2.2) / 500) * 500; });
@@ -344,9 +369,10 @@
               for (var cdi = 0; cdi < 6 && cd < 0; cdi++) if (hc() < 0.11 * clip(f, 0.4, 1.4) * (cdi === 5 ? 0.5 : 1)) cd = cdi;
               gl[gl.length - 1].contactDay = cd; // day this week the group was reached (-1 = not yet)
             }
+            if (staff === 'vacant') Object.keys(daily).forEach(function (mk) { daily[mk] = [0, 0, 0, 0, 0, 0]; }); // nobody works a vacant territory this week
             var ta = {
-              id: 'ta' + (++idc), name: featured ? 'Doreen Achieng' : personName(),
-              regionId: rd.id, areaId: area.id, zoneId: zone.id, territory: village1,
+              id: 'ta' + (++idc), name: staff === 'vacant' ? 'Vacant' : featured ? 'Doreen Achieng' : personName(), staff: staff, vacant: staff === 'vacant',
+              regionId: rd.id, areaId: area.id, zoneId: zone.id, territory: az.name + ' T' + (ti + 1), village: village1,
               f: f, season: S, due: due, A0: A0, pool: pool, daily: daily, groups: gl, hvcClients: hvcClients
             };
             if (featured) used['Doreen Achieng'] = 1;
@@ -356,7 +382,7 @@
           }
           area.zones.push(zone);
           data.byId[zone.id] = zone;
-        }
+        });
         region.areas.push(area);
         data.byId[area.id] = area;
       });
@@ -376,7 +402,7 @@
     data.das = [];
     var dn = 0;
     data.regions.forEach(function (rg) { rg.areas.forEach(function (ar) { ar.zones.forEach(function (zn) {
-      zn.das = [0, 1].map(function (k) {
+      zn.das = [0].map(function (k) { // one Duka Assistant per zone: each zone has one duka
         var id = 'da' + (++dn), f = clip((1 + 0.18 * gauss('dof|' + id)) * zn.effect, 0.35, 1.6), hr = hashRng('dod|' + id), dd = {}, a0 = {};
         Object.keys(METRICS).forEach(function (mk) {
           if (!ownedByDA(mk)) return;
@@ -505,7 +531,7 @@
       var c = r.calcs[pid];
       var own = c.wkRaw - c.gain;
       c.ask = 0;
-      if (own > 1e-9) { var cap = Math.min(own, c.poolLeft); cands.push({ c: c, cap: cap, w: isFinite(c.poolLeft) ? Math.max(0.5, c.poolLeft) : own, got: 0 }); }
+      if (own > 1e-9 && !r.ta.vacant) { var cap = Math.min(own, c.poolLeft); /* a vacant territory cannot take a share */ cands.push({ c: c, cap: cap, w: isFinite(c.poolLeft) ? Math.max(0.5, c.poolLeft) : own, got: 0 }); }
     });
     var left = gap, active = cands.slice(), guard = 0;
     while (left > 1e-6 && active.length && guard++ < 20) {
@@ -577,7 +603,7 @@
     var days = [];
     for (var i = d + 1; i <= 5; i++) days.push(i);
     // fixed duties (training, meetings, travel) come off every day before priorities share the rest
-    var capF = Math.max(0, Math.min(1, (WEEK_HOURS - (opts.fixedHours || 0)) / WEEK_HOURS));
+    var capF = row.ta.vacant ? 0 : Math.max(0, Math.min(1, (WEEK_HOURS - (opts.fixedHours || 0)) / WEEK_HOURS)); // a vacant territory has no hours
     var busy = opts.busy || {}, busyH = function (di) { return sum(busy[di] || [], function (x) { return x.hours; }); };
     // a must-do scheduled on a day (a meeting, say) takes its hours before the priorities share the rest
     var dayCap = function (di) { return Math.max(0, Math.round(DAY_CAP[di] * capF * 4) / 4 - busyH(di)); };

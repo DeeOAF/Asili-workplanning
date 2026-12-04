@@ -24,7 +24,7 @@
   function sTa() {
     var t = S.sTa && DATA.byId[S.sTa]; if (t && t.regionId === S.region && !t.role && t.zoneId) return t;
     var d = null; region().areas.forEach(function (a) { a.zones.forEach(function (z) { z.tas.forEach(function (x) { if (x.name === 'Doreen Achieng') d = x; }); }); });
-    return d || allZones(region())[0].tas[0];
+    return d || tasIn(allZones(region()))[0];
   }
   function scopeZones() { return S.role === 'ac' ? sArea().zones : S.role === 'zs' || S.role === 'da' ? [sZone()] : S.role === 'ta' ? [DATA.byId[sTa().zoneId]] : allZones(region()); }
   function copyOf(o) { var c = {}; for (var k in o) c[k] = o[k]; return c; }
@@ -1020,7 +1020,10 @@
       var g = 0, e = 0, n = 0; ids.forEach(function (id) { var c = r.byTA[id].calcs[p.id]; g += c.gain; e += c.expected; n += c.need; });
       return n <= 0 ? 100 : Math.min(1, g / Math.max(1e-9, e)) * 100;
     }
-    return sum(ids, function (id) { return r.byTA[id].calcs[p.id].paceProg; }) / ids.length * 100;
+    // a unit's score is its people's pace: vacant territories are left out (their work still counts in the unit's totals)
+    var st = ids.length > 1 ? ids.filter(function (id) { return !DATA.byId[id].vacant; }) : ids;
+    if (!st.length) return null;
+    return sum(st, function (id) { return r.byTA[id].calcs[p.id].paceProg; }) / st.length * 100;
   }
   function pooled(p) { return !!p.level && WP.levelOf(p) !== 'ta'; }
   /* a unit's overall score: the RM's weights over every priority it is accountable for (a single TA is not accountable for duka) */
@@ -1392,14 +1395,15 @@
     var tas = DATA.tas, ta = DATA.byId[S.ta] || tas[0], ng = sum(tas, function (t) { return t.groups.length; });
     var areas = sum(DATA.regions, function (r) { return r.areas.length; }), zones = sum(DATA.regions, function (r) { return sum(r.areas, function (a) { return a.zones.length; }); });
     var rows = [
-      ['Org unit and person', 'region, area, zone, territory ids and names; person id, role, manager, language', 'Hierarchy file kept by HR or Operations', DATA.regions.length + ' regions, ' + areas + ' areas, ' + zones + ' zones, ' + tas.length + ' TAs'],
+      ['Org unit and person', 'region, area, zone, territory ids and names; person id, role, manager, language', 'Asili Regional Staff Placement sheet, Regional Architecture tab (kept by HR and Operations)', DATA.regions.length + ' regions, ' + areas + ' areas, ' + zones + ' zones, ' + tas.length + ' territories (' + tas.filter(function (t) { return t.vacant; }).length + ' vacant), one Duka Assistant per zone. Structure from the sheet; people made up'],
+      ['Zone settings', 'minimum territory credit, minimum repaid %, duka open day, Rahisi calendar variant', 'Regional Architecture tab', 'Minimum territory credit is each territory’s season credit sales target (KES 1,000,000 to 2,000,000)'],
       ['Season targets', 'per TA: clients, groups, GLs to scope; KES due on the credit portfolio', 'Season plan and the Healthy Path sheet', 'e.g. ' + ta.name + ': ' + ta.season.clients + ' clients, ' + ta.season.groups + ' groups, ' + ta.season.scoped + ' GLs, KES ' + ta.due.toLocaleString('en-US') + ' due'],
       ['Standing at the start of the week', 'per TA and measure: units achieved so far this season', 'Enrolment and repayment trackers', 'e.g. ' + ta.name + ': ' + ta.A0.clients + ' clients, ' + ta.A0.groups + ' groups, KES ' + ta.A0.repaid.toLocaleString('en-US') + ' repaid'],
       ['Daily activity', 'date, TA, measure, units done', 'Activity forms in FieldPro, later FieldSmart', 'Mon to Sat for every TA and measure, ' + (tas.length * 6 * Object.keys(M).length).toLocaleString('en-US') + ' daily values'],
       ['Headroom', 'per TA: clients and groups still available to enrol; GLs still to scope', 'Farmer and group registry', 'e.g. ' + ta.name + ': ' + ta.pool.clients + ' clients, ' + ta.pool.groups + ' groups'],
       ['Groups in the portfolio', 'name, village, members, not yet enrolled, arrears KES, days since last contact', 'Group registry and repayment tracker', ng.toLocaleString('en-US') + ' groups, ' + ta.groups.length + ' per TA'],
       ['Pace line', 'share of the week’s requirement expected by each day, up to the deadline', 'Healthy Path sheet for percentage targets; a straight line to the deadline here', 'Mon 20%, Tue 40%, Wed 60%, Thu 80%, Fri 100% for a Friday deadline'],
-      ['Priority (set by the RM)', 'measure, target, deadline, weight, optional daily norm, the RM’s sentence, lines for AC, ZS and TA', 'Entered by the RM', '5 regions, 3 priorities each'],
+      ['Priority (set by the RM)', 'measure, target, deadline, weight, optional daily norm, the RM’s sentence, lines for AC, ZS and TA', 'Entered by the RM', DATA.regions.length + ' regions, 3 or 4 priorities each'],
       ['Plan approval record', 'TA, day, status (recommended, active, waiting, returned), edited blocks, TA’s reason, ZS comment, who decided and when', 'Written by the tool, read by the ZS', 'Kept in the browser here; one record per TA per day and set of priorities'],
       ['Weekly history and results', 'per TA and measure: closed weekly totals for at least four weeks before, the week’s final result; which priorities were published each week, with dates', 'Weekly snapshot taken at Saturday close', 'Generated here: eight weeks, the latest is the live activity and the seven before it are made up'],
       ['Priority acceptance record', 'unit (area or zone), week, status (not accepted, accepted, modified, waiting, returned), proposed weights, reason, approver’s comment, who decided and when', 'Written by the tool, read by the next level up', 'Kept in the browser here; one record per area or zone per week'],
@@ -1413,9 +1417,9 @@
       '<li><b>Status</b><span>Distance as a share of need: 8% or more above is ahead, within 8% on pace, to 25% below slipping, to 50% behind, beyond that critical.</span></li>' +
       '<li><b>Assigned</b><span>For trajectory priorities, the zone’s remaining gap is shared between TAs who are behind in proportion to headroom, capped by each TA’s own shortfall. Rate and per-person priorities are not shared.</span></li>' +
       '<li><b>Score</b><span>Sum of weight times progress against pace, capped at 100% per priority.</span></li>' +
-      '<li><b>Time</b><span>38 productive hours a week (7 a day, 3 on Saturday). Budget is hours times weight. Hours per unit: client 0.6, group 4.5, GL scoped 1.1, KES 20,000 collected 1, HVC visit 0.5, module 1.5, call 0.25. Duka work takes no TA time. Duka Assistants (two per zone, a separate branch under the ZS) sell for cash and look after duka stock. They have their own priority set with its own weights: cash sales (KES 25,000 an hour), TMS validations (0.4 h each), inventory variances (1.25 h each), seed expiry risks (0.75 h each) and compliance visits (1 h each). Their plans go to the ZS for approval like a TA’s.</span></li></ul></div>' +
+      '<li><b>Time</b><span>38 productive hours a week (7 a day, 3 on Saturday). Budget is hours times weight. Hours per unit: client 0.6, group 4.5, GL scoped 1.1, KES 20,000 collected 1, HVC visit 0.5, module 1.5, call 0.25. Duka work takes no TA time. Duka Assistants (one per zone, at its duka, a separate branch under the ZS) sell for cash and look after duka stock. They have their own priority set with its own weights: cash sales (KES 25,000 an hour), TMS validations (0.4 h each), inventory variances (1.25 h each), seed expiry risks (0.75 h each) and compliance visits (1 h each). Their plans go to the ZS for approval like a TA’s.</span></li></ul></div>' +
       '<div class="panel"><h3>Sample record: ' + esc(ta.name) + '</h3><p class="sub">One TA as the engine reads it.</p><pre><code>' + esc(compactJSON({ id: ta.id, name: ta.name, zone: ta.zoneId, territory: ta.territory, season: ta.season, due: ta.due, startOfWeek: ta.A0, headroom: ta.pool, dailyClients: ta.daily.clients, dailyRepaid: ta.daily.repaid, groups: ta.groups.slice(0, 2) })) + '</code></pre></div></div>' +
-      '<p class="footer">All names, places and figures here are made up for the prototype. Regional priorities for Mount Kenya and Coast and Lower Western follow the style of the weekly notes; the other three regions are illustrative.</p>';
+      '<p class="footer">Regions, areas, zones, territories, minimum territory credit and minimum repaid % follow the Asili regional architecture (Regional Staff Placement sheet, 10 March 2026). Every person, every name and every other figure is made up for the prototype. Regional priorities for Mount Kenya and Lower Western follow the style of the weekly notes; the other regions are illustrative.</p>';
     return h;
   }
 
@@ -1423,7 +1427,7 @@
   function sDa() { var d = S.sDa && DATA.byId[S.sDa]; return d && d.role === 'DA' && d.regionId === S.region ? d : allZones(region())[0].das[0]; }
   function levelOf(u) { return u.areas ? 'Region' : u.zones ? 'Area' : u.tas ? 'Zone' : u.role === 'DA' ? 'Duka Assistant' : 'Territory'; }
   function unitName(u) { return u.areas || u.zones || u.tas ? u.name : u.role === 'DA' ? u.name : u.territory; }
-  function personOf(u) { return u.areas ? 'RM ' + u.rm : u.zones ? 'AC ' + u.ac : u.tas ? 'ZS ' + u.zs : u.role === 'DA' ? 'Duka Assistant, ' + DATA.byId[u.zoneId].name : 'TA ' + u.name; }
+  function personOf(u) { return u.areas ? 'RM ' + u.rm : u.zones ? 'AC ' + u.ac : u.tas ? 'ZS ' + u.zs : u.role === 'DA' ? 'Duka Assistant, ' + DATA.byId[u.zoneId].name : u.vacant ? 'Vacant: no TA' : (u.staff === 'IC' ? 'IC ' : 'TA ') + u.name; }
   function homeUnit() { return S.role === 'ac' ? sArea() : S.role === 'zs' ? sZone() : S.role === 'ta' ? sTa() : S.role === 'da' ? sDa() : region(); }
   function pathOf(u) {
     if (u.areas) return [u];
@@ -1486,7 +1490,21 @@
     if (dv != null) say += '<br>Duka work is ' + sayOf(dv) + '.' + (dw && dw.v < 95 ? ' Most help needed on <b>' + esc(dw.p.title) + '</b>.' : '');
     return '<section class="poster" aria-label="' + esc(levelOf(u)) + '">' + LEAF + '<div class="po-main"><div class="po-id"><span class="po-lv">' + esc(levelOf(u)) + '</span><h1>' + esc(unitName(u)) + '</h1><span class="po-who">' + esc(personOf(u)) + '</span></div>' +
       '<div class="po-scores">' + scoreBox(u.role === 'DA' ? 'Duka' : unitLv ? 'TAs' : 'Score', v) + (dv != null ? scoreBox('Duka', dv) : '') + '</div></div>' +
-      '<p class="po-say">' + say + '</p>' + rankLine(u) + '<p class="po-fresh">Data as of ' + DAYS_LONG[Math.min(S.day, 5)] + ' 6pm · made-up data</p></section>';
+      '<p class="po-say">' + say + '</p>' + rankLine(u) + archLine(u) + '<p class="po-fresh">Data as of ' + DAYS_LONG[Math.min(S.day, 5)] + ' 6pm · made-up data</p></section>';
+  }
+  /* what the regional architecture says about a zone or territory: minimum territory credit, minimum repaid, duka day, vacancies */
+  function archLine(u) {
+    var z = u.tas ? u : u.zoneId && !u.role ? DATA.byId[u.zoneId] : null;
+    if (u.zones) { var vz = sum(u.zones, function (x) { return x.nVac || 0; }), nt = sum(u.zones, function (x) { return x.tas.length; });
+      return '<p class="po-fresh">' + u.zones.length + ' zones · ' + nt + ' territories' + (vz ? ' · ' + vz + ' vacant' : '') + '</p>'; }
+    if (u.areas) { var zs = allZones(u), v = sum(zs, function (x) { return x.nVac || 0; });
+      return '<p class="po-fresh">' + u.areas.length + ' areas · ' + zs.length + ' zones · ' + sum(zs, function (x) { return x.tas.length; }) + ' territories' + (v ? ' · ' + v + ' vacant' : '') + '</p>'; }
+    if (!z) return '';
+    var bits = ['Minimum territory credit KES ' + (z.mtc || 0).toLocaleString('en-US'), 'minimum repaid ' + z.minRepaid + '%'];
+    if (u.tas) { bits.push(u.tas.length + (u.tas.length === 1 ? ' territory' : ' territories') + (z.nVac ? ', ' + z.nVac + ' vacant' : '')); bits.push('duka open weekdays and ' + z.dukaDay); if (z.variant !== 'Standard') bits.push('Rahisi ' + z.variant); }
+    else if (u.vacant) bits.unshift('Vacant: no TA this week');
+    else if (u.staff === 'IC') bits.unshift('Independent contractor');
+    return '<p class="po-fresh">' + esc(bits.join(' · ')) + '</p>';
   }
   function prioLine(u, p) {
     var v = prioScore(u, p), m = M[p.metric];
@@ -1583,6 +1601,7 @@
   }
   function leadKey(u) { return u.zones ? 'AC' : u.tas ? 'ZS' : u.role === 'DA' ? 'DA' : 'TA'; }
   function nextStep(c, set) {
+    if (c.vacant) return '<b>Vacant territory.</b> <span class="muted">ZS ' + esc(DATA.byId[c.zoneId].zs) + ':</span> cover its groups with the zone’s TAs until the post is filled.';
     var w = weakest(c, set);
     if (!w || w.v >= 95) return '<span class="muted">On track on every priority. Keep the pace.</span>';
     var owed = owedOf(c, w.p), k = leadKey(c), who = k === 'TA' || k === 'DA' ? c.name : k === 'ZS' ? 'ZS ' + c.zs : 'AC ' + c.ac;
@@ -2152,7 +2171,7 @@
     var ids = idsUnder(u), h = histFor(), n = h.weeks.length;
     return { v: meanOf(ids, h.weeks[n - 1].score), prev: meanOf(ids, h.weeks[n - 2].score), avg: sum(h.weeks, function (w) { return meanOf(ids, w.score); }) / n };
   }
-  function tasIn(zs) { var o = []; zs.forEach(function (z) { z.tas.forEach(function (t) { o.push(t); }); }); return o; }
+  function tasIn(zs) { var o = []; zs.forEach(function (z) { z.tas.forEach(function (t) { if (!t.vacant) o.push(t); }); }); return o; } // leagues rank people: vacant territories are left out
   function dasIn(zs) { var o = []; zs.forEach(function (z) { (z.das || []).forEach(function (t) { o.push(t); }); }); return o; }
   function lgEntry(x, cat) {
     var L = lgVals(x), isP = !(x.areas || x.zones || x.tas);
@@ -2559,7 +2578,8 @@
       rg.areas.forEach(function (a) {
         if (S.role === 'zs') { h += '<optgroup label="' + esc(rg.name + ' › ' + a.name) + '">' + a.zones.map(function (z) { return '<option value="' + z.id + '">' + esc(z.name) + ' · ' + esc(z.zs) + '</option>'; }).join('') + '</optgroup>'; return; }
         a.zones.forEach(function (z) {
-          var list = S.role === 'da' ? z.das : z.tas;
+          var list = S.role === 'da' ? z.das : z.tas.filter(function (t) { return !t.vacant; });
+          if (!list.length) return;
           h += '<optgroup label="' + esc(rg.name + ' › ' + z.name) + '">' + list.map(function (t) { return '<option value="' + t.id + '">' + esc(S.role === 'da' ? t.name : t.territory + ' · ' + t.name) + '</option>'; }).join('') + '</optgroup>';
         });
       });

@@ -5,10 +5,17 @@ function ok(cond, msg) { if (!cond) { fails++; console.log('FAIL:', msg); } else
 
 const data = WP.generateData();
 const data2 = WP.generateData();
-ok(data.tas.length === 600, 'generates 600 TAs (8 areas x 5 zones x 3 TAs) across 5 regions (got ' + data.tas.length + ')');
+ok(data.tas.length === 931 && data.regions.length === 6, 'the regional architecture: 931 territories across 6 regions (got ' + data.tas.length + ')');
+{ const zs = [].concat(...data.regions.map(r => [].concat(...r.areas.map(a => a.zones)))), ar = [].concat(...data.regions.map(r => r.areas));
+  ok(zs.length === 328 && ar.length === 59, 'architecture: 59 areas and 328 zones with a territory (330 less 2 with none; got ' + ar.length + ' / ' + zs.length + ')');
+  const per = {}; data.regions.forEach(r => { per[r.name] = data.tas.filter(t => t.regionId === r.id).length; });
+  ok(per['Coast'] === 19 && per['Lower Western'] === 307 && per['Mount Kenya'] === 87 && per['Nyanza'] === 168 && per['Rift'] === 91 && per['Upper Western'] === 259, 'territories per region match the architecture ' + JSON.stringify(per));
+  const vac = data.tas.filter(t => t.vacant);
+  ok(vac.length === 931 - 883 && vac.every(t => t.daily.clients.every(v => v === 0)), 'vacant territories (' + vac.length + ') have no one and no work this week');
+  ok(data.tas.every(t => t.season.sales === data.byId[t.zoneId].mtc), 'each territory\'s credit target is its zone\'s minimum territory credit'); }
 ok(JSON.stringify(data.tas[10].daily) === JSON.stringify(data2.tas[10].daily), 'same seed gives the same data');
 ok(data.tas.some(t => t.name === 'Doreen Achieng'), 'featured TA exists');
-ok(new Set(data.tas.map(t => t.name)).size === data.tas.length, 'TA names are unique');
+{ const st = data.tas.filter(t => !t.vacant); ok(new Set(st.map(t => t.name)).size === st.length, 'TA names are unique'); }
 
 for (const reg of data.regions) {
   const prios = WP.defaultPriorities(reg.id);
@@ -45,7 +52,7 @@ for (const reg of data.regions) {
   console.log('       week check:', wc.items.map(i => i.pid + ' budget ' + i.budget.toFixed(1) + 'h need ' + i.needH.toFixed(1) + 'h short ' + i.short.toFixed(1)).join(' | '), 'free', wc.free.toFixed(1));
   const nc = WP.normCheck(reg, prios);
   nc.forEach(n => console.log('       norm:', n.norm + '/day implies', n.implied, 'vs need', n.needUnits.toFixed(1), 'ratio', n.ratio.toFixed(1)));
-  ok(counts.ahead + counts.on + counts.slip + counts.behind + counts.critical === 120, reg.name + ': every TA has a status');
+  ok(counts.ahead + counts.on + counts.slip + counts.behind + counts.critical === res.rows.length, reg.name + ': every TA has a status');
   const spread = Object.values(counts).filter(v => v > 0).length;
   ok(spread >= 3, reg.name + ': statuses are varied (' + spread + ' kinds)');
 }
@@ -118,10 +125,10 @@ ok(Math.abs(d2.plan.items[0].budget - res.rows.find(r => r.ta.name === 'Doreen A
   ok(h.weeks[7].prios.map(p => p.metric).join() === pr.map(p => p.metric).join(), 'latest history week is the live priority set');
   console.log('   history scores', u.weeks.map(w => w.score.toFixed(0)).join(' '), 'trend', u.trend.toFixed(1), 'hit', u.hitRate.toFixed(2), 'lift', (u.lift * 100).toFixed(0) + '%');
   console.log('   lifts', u.lifts.map(l => l.metric + ' ' + l.weeksPrio + 'w ' + (l.lift == null ? '-' : (l.lift * 100).toFixed(0) + '%')).join(' | '));
-  const z0 = reg.areas[0].zones[0], zw = {}; zw[z0.id] = [20, 30, 50];
+  const z0 = reg.areas[0].zones.filter(z => z.tas.some(t => !t.vacant))[0], zw = {}; zw[z0.id] = [20, 30, 50];
   const a = WP.computeRegion(reg, pr, 2), b = WP.computeRegion(reg, pr, 2, { zoneWeights: zw });
-  const t0 = z0.tas[0].id;
-  ok(Math.abs(a.byTA[t0].plan.items[0].budget - b.byTA[t0].plan.items[0].budget) > 0.5, 'zone weights change a TA time budget');
+  const t0 = z0.tas.filter(t => !t.vacant)[0].id;
+  ok(Math.abs(a.byTA[t0].plan.items[0].baseBudget - b.byTA[t0].plan.items[0].baseBudget) > 0.5, 'zone weights change a TA\'s weighted share of the week');
   ok(a.byTA[t0].score === b.byTA[t0].score, 'scoring stays on the RM weights');
   const other = reg.areas[1].zones[0].tas[0].id;
   ok(a.byTA[other].plan.items[0].budget === b.byTA[other].plan.items[0].budget, 'other zones are unaffected');
@@ -131,7 +138,7 @@ ok(Math.abs(d2.plan.items[0].budget - res.rows.find(r => r.ta.name === 'Doreen A
 {
   const reg = data.regions[0], pr = WP.defaultPriorities(reg.id), dk = WP.defaultDukaPriorities(reg.id), r2 = WP.computeRegion(reg, pr, 2, { duka: dk });
   ok(data.tas.every(t => t.territory && t.zoneId && t.areaId && t.regionId), 'every TA holds one territory inside a zone, area and region');
-  ok(data.regions.every(rg => rg.areas.every(a => a.zones.every(z => z.das.length === 2 && z.das.every(d => d.role === 'DA' && d.dukas.length === 6)))), 'two Duka Assistants per zone, each with their dukas');
+  ok(data.regions.every(rg => rg.areas.every(a => a.zones.every(z => z.das.length === 1 && z.das.every(d => d.role === 'DA' && d.dukas.length === 6)))), 'one Duka Assistant per zone (one duka each), with their dukas');
   for (const rg of data.regions) {
     const f = WP.defaultPriorities(rg.id), d = WP.defaultDukaPriorities(rg.id);
     ok(f.every(p => !WP.ownedByDA(p.metric)) && d.length >= 3 && d.every(p => WP.ownedByDA(p.metric)), rg.name + ': TA and duka sets are separate');
@@ -276,7 +283,7 @@ ok(Math.abs(d2.plan.items[0].budget - res.rows.find(r => r.ta.name === 'Doreen A
   // the AC sets the split for the area's zones; the ZSs' TAs follow
   const sp = { a1: {} }, a0 = reg.areas[0]; sp.a1[a0.id] = {}; a0.zones.forEach((zz, i) => { sp.a1[a0.id][zz.id] = i === 0 ? 1000 : 250; });
   const rv = WP.computeRegion(reg, pa, 2, { splits: sp });
-  ok(close(WP.sum(a0.zones[0].tas, t => rv.splits.a1.ta[t.id]), 1000, 1e-6) && close(WP.sum(WP.tasOf(a0), t => rv.splits.a1.ta[t.id]), 2000, 1e-6), 'the AC\'s split for the zones is used, and still adds up to the area target');
+  ok(close(WP.sum(a0.zones[0].tas, t => rv.splits.a1.ta[t.id]), 2000 * 1000 / (1000 + 250 * (a0.zones.length - 1)), 1e-6) && close(WP.sum(WP.tasOf(a0), t => rv.splits.a1.ta[t.id]), 2000, 1e-6), 'the AC\'s split for the zones is used, and still adds up to the area target');
   // finish and floor
   ok(WP.typeOf({ metric: 'sales' }) === 'floor' && WP.typeOf({ metric: 'hvc' }) === 'finish' && WP.typeOf({ metric: 'hvc', type: 'floor' }) === 'floor', 'sales are a floor, HVC visits a finish, unless the RM says otherwise');
   // the two-TA scenario: KES 500,000 each in two weeks (60%), all HVC clients in two weeks (20%), one training module (20%)
