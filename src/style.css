@@ -1103,3 +1103,14 @@ body::before { background: var(--bg); }
 .ul-met { display: block; margin-top: 4px; font-size: 14px; color: #8a4b0f; }
 .ul-met.ok { color: var(--t-green-dark); }
 .po-fresh { position: relative; z-index: 1; margin-top: 8px; font-size: 12.5px; opacity: .8; }
+
+/* field visit report: GPS and a few questions, inside the task card */
+.vform { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; padding: 12px; margin-top: 10px; border: 1px solid var(--line, #d9ded6); border-radius: 12px; background: #fafbf8; }
+.vform .vf-h, .vform .vf-gps, .vform .vf-priv { flex-basis: 100%; margin: 0; }
+.vform .vf-gps { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.vform .vf-gps .good { color: var(--s-on, #1f7a3a); font-variant-numeric: tabular-nums; }
+.vform select, .vform input { min-height: 40px; }
+.vform input[type=number] { width: 9em; }
+.vrow .cr-n small + small { display: block; }
+.btn.vbtn { display: inline-flex; align-items: center; gap: 6px; }
+.btn.vbtn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
