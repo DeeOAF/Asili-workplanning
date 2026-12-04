@@ -233,5 +233,24 @@ ok(Math.abs(d2.plan.items[0].budget - res.rows.find(r => r.ta.name === 'Doreen A
   ok(cs.kind === 'share' && cs.S === 25 && cs.need === 13, 'a percentage of group leaders reads the 25 GLs (50% = 13)');
 }
 
+/* the Director's goals: shares come from the data, or are the same for every region when no data set exists */
+{
+  const D = WP.generateData(), G = WP.defaultGoals(), regs = D.regions;
+  const per = regs.map(r => WP.goalScore(G, r, regs, 2));
+  const close = (a, b) => Math.abs(a - b) < 1e-6 * Math.max(1, Math.abs(b));
+  const sumT = i => per.reduce((a, x) => a + x.items[i].target, 0);
+  ok(close(sumT(0), G.list[0].target), 'a number goal with a data set: the regions\' shares add up to the country target');
+  ok(per.every(x => x.items[0].how === 'share'), 'clients are shared by each region\'s season targets');
+  ok(per.every(x => x.items[2].how === 'same' && close(x.items[2].target, G.list[2].target / regs.length)), 'a measure with no data set gives every region the same share');
+  const r0 = regs[0], due = r0.areas.reduce((a, ar) => a + ar.zones.reduce((b, z) => b + z.tas.reduce((c, t) => c + t.due, 0), 0), 0);
+  ok(per[0].items[1].how === 'pct' && close(per[0].items[1].target, 0.9 * due), 'a % goal reads the region\'s own amount due');
+  ok(per.every(x => x.score >= 0 && x.score <= 100), 'goal scores stay between 0 and 100');
+  const a0 = r0.areas, sumA = a0.reduce((a, ar) => a + WP.goalScore(G, ar, regs, 2).items[2].target, 0);
+  ok(close(sumA, per[0].items[2].target), 'with no data set, the areas split their region\'s share equally');
+  const before = WP.goalScore(G, r0, regs, -1);
+  ok(per[0].items[0].done >= before.items[0].done, 'progress in the period does not fall during the week');
+  ok(JSON.stringify(WP.goalScore(G, r0, regs, 2)) === JSON.stringify(per[0]), 'goals are deterministic');
+}
+
 console.log(fails ? '\n' + fails + ' FAILED' : '\nall passed');
 process.exit(fails ? 1 : 0);

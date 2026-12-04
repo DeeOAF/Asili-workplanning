@@ -6,6 +6,7 @@
 
   var S = { role: 'rm', sArea: null, sZone: null, sTa: null, sDa: null, at: null, showWk: false, tab: 'home', region: 'mkc', day: 2, prio: null, zone: null, ta: null, open: {}, prios: {}, uid: 10, wk: 1, acc: {}, accRole: 'zs', accArea: null, accEdit: null, accErr: {}, tu: null, tlevel: 'area', rvArea: null, rvZone: null, wkPrios: {}, wkDprios: {}, wkPub: {}, wkPubSnap: {}, wkExc: {}, fixedHrs: {}, moveMin: {}, support: {}, done: {}, acts: {}, closed: {}, musts: {}, wkMusts: {}, mustSt: {}, sumP: null, sumNote: '', toast: null, plans: {}, edit: false, editTa: null, whatif: null, level: 'region', err: {} };
   S.dprios = {};
+  S.goals = WP.defaultGoals();
   DATA.regions.forEach(function (r) { S.prios[r.id] = WP.defaultPriorities(r.id); S.dprios[r.id] = WP.defaultDukaPriorities(r.id); });
   function dprios(regId) { return S.dprios[regId || S.region]; }
 
@@ -16,7 +17,7 @@
   function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function $(id) { return document.getElementById(id); }
   function region() { return DATA.byId[S.region]; }
-  var ROLES = [['rm', 'Regional Manager'], ['ac', 'Area Coordinator'], ['zs', 'Zone Supervisor'], ['ta', 'Tupande Agent'], ['da', 'Duka Assistant']];
+  var ROLES = [['dir', 'Director'], ['rm', 'Regional Manager'], ['ac', 'Area Coordinator'], ['zs', 'Zone Supervisor'], ['ta', 'Tupande Agent'], ['da', 'Duka Assistant']];
   function isDA(p) { return WP.ownedByDA(p.metric); }
   function sArea() { var a = S.sArea && DATA.byId[S.sArea]; return a && a.regionId === S.region && a.zones ? a : region().areas[0]; }
   function sZone() { if (S.role === 'da') return DATA.byId[sDa().zoneId]; var z = S.sZone && DATA.byId[S.sZone]; return z && z.regionId === S.region && z.tas ? z : allZones(region())[0]; }
@@ -47,11 +48,11 @@
     if (S.role === 'ta') { var t = sTa(); return { level: 'Territory', name: t.territory, sub: 'TA ' + t.name, id: t.id }; }
     return { level: 'Region', name: reg.name, sub: 'RM ' + reg.rm, id: reg.id };
   }
-  var ROLE_TABS = { rm: ['home', 'priorities', 'team', 'summary', 'engine', 'overview', 'cascade', 'review', 'trend', 'week', 'data'], ac: ['home', 'priorities', 'team', 'summary', 'engine', 'cascade', 'review', 'trend', 'week', 'data'], zs: ['home', 'priorities', 'team', 'summary', 'engine', 'cascade', 'review', 'trend', 'week', 'data'], ta: ['home', 'priorities', 'review', 'trend', 'data'], da: ['home', 'priorities', 'data'] };
+  var ROLE_TABS = { dir: ['home', 'priorities', 'data'], rm: ['home', 'priorities', 'team', 'summary', 'engine', 'overview', 'cascade', 'review', 'trend', 'week', 'data'], ac: ['home', 'priorities', 'team', 'summary', 'engine', 'cascade', 'review', 'trend', 'week', 'data'], zs: ['home', 'priorities', 'team', 'summary', 'engine', 'cascade', 'review', 'trend', 'week', 'data'], ta: ['home', 'priorities', 'review', 'trend', 'data'], da: ['home', 'priorities', 'data'] };
   var MAIN_TABS = ['home', 'priorities', 'team'];
   var TAB_GROUPS = [['Plan', ['overview', 'priorities', 'accept']], ['Track', ['summary', 'cascade', 'review', 'trend']], ['Act', ['team', 'week']], ['Reference', ['data']]];
   function tabLabel(id) {
-    return { home: S.role === 'ta' || S.role === 'da' ? 'My week' : 'Home', priorities: 'Priorities', team: S.role === 'zs' ? 'Flags to resolve' : 'Flags',
+    return { home: S.role === 'ta' || S.role === 'da' ? 'My week' : 'Home', priorities: S.role === 'dir' ? 'Goals' : 'Priorities', team: S.role === 'zs' ? 'Flags to resolve' : 'Flags',
       engine: 'The engine at work', summary: 'Daily summary', overview: 'All regions', cascade: 'Detailed table', review: 'Scorecards', trend: 'Week on week', week: S.role === 'ta' ? 'Change my plan' : 'A territory’s full plan', data: 'How it works' }[id] || id;
   }
   var PICON = {
@@ -72,6 +73,7 @@
   };
   /* line icons for headers: one weight, round caps, like the brandbook's illustrations */
   var UIC = {
+    trophy: '<path d="M8 4.5h8v4.2a4 4 0 0 1-8 0z"/><path d="M8 6.2H5.2a2.6 2.6 0 0 0 3.2 3.6M16 6.2h2.8a2.6 2.6 0 0 1-3.2 3.6M12 12.7v3.3M9 19.5h6M10 16h4v3.5h-4z"/>',
     msg: '<path d="M5 6.5h14a1.5 1.5 0 0 1 1.5 1.5v7a1.5 1.5 0 0 1-1.5 1.5H10l-4 3v-3H5A1.5 1.5 0 0 1 3.5 15V8A1.5 1.5 0 0 1 5 6.5z"/><path d="M7.5 10.5h9M7.5 13h6"/>',
     cog: '<circle cx="12" cy="12" r="3"/><path d="M12 3.5v2.2M12 18.3v2.2M3.5 12h2.2M18.3 12h2.2M6 6l1.6 1.6M16.4 16.4 18 18M6 18l1.6-1.6M16.4 7.6 18 6"/>',
     target: '<circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="0.8"/>',
@@ -155,7 +157,7 @@
 
   function num(metric, x, signed) {
     var m = M[metric], a = Math.abs(x), s;
-    if (m.unit === 'KES') s = a >= 1e6 ? (a / 1e6).toFixed(2) + 'M' : Math.round(a / 1000) + 'k';
+    if (m.unit === 'KES') s = a >= 1e9 ? (a / 1e9).toFixed(2) + 'bn' : a >= 1e6 ? (a / 1e6).toFixed(2) + 'M' : Math.round(a / 1000) + 'k';
     else if (metric === 'groups') s = a.toFixed(1);
     else s = String(Math.round(a));
     var zero = (m.unit === 'KES' ? (a < 500) : metric === 'groups' ? (a < 0.05) : (a < 0.5));
@@ -1441,7 +1443,7 @@
     if (dv != null) say += '<br>Duka work is ' + sayOf(dv) + '.' + (dw && dw.v < 95 ? ' Most help needed on <b>' + esc(dw.p.title) + '</b>.' : '');
     return '<section class="poster" aria-label="' + esc(levelOf(u)) + '">' + LEAF + '<div class="po-main"><div class="po-id"><span class="po-lv">' + esc(levelOf(u)) + '</span><h1>' + esc(unitName(u)) + '</h1><span class="po-who">' + esc(personOf(u)) + '</span></div>' +
       '<div class="po-scores">' + scoreBox(u.role === 'DA' ? 'Duka' : unitLv ? 'TAs' : 'Score', v) + (dv != null ? scoreBox('Duka', dv) : '') + '</div></div>' +
-      '<p class="po-say">' + say + '</p></section>';
+      '<p class="po-say">' + say + '</p>' + rankLine(u) + '</section>';
   }
   function prioLine(u, p) {
     var v = prioScore(u, p), m = M[p.metric];
@@ -1757,13 +1759,13 @@
   function territoryHome(t) {
     S.ta = t.id; S.zone = t.zoneId;
     var r = comp(S.region).byTA[t.id], pl = peekPlan(t.id), days = pl ? effDays(pl, r) : r.plan.days, mine = S.role === 'ta';
-    var h = unitCard(t) + changeSummaryHTML(t.id) + todayHTML(t, days, mine, pl) + prioList(t) + (musts().some(function (m) { return mustTAs(m, t).length || m.lead === 'TA'; }) ? mustHTML(t) : '') + (prios().some(function (p) { return WP.pillarOfP(p) === 'enrolment'; }) ? farmCard(mine ? 'Use it on enrolment visits: map the farmer’s field, protect household maize first, then show what the rest of the land could earn. It works on a phone, in the field.' : 'TAs use it on enrolment visits to map a farmer’s field, protect household maize and show what the rest of the land could earn.') : '');
+    var h = unitCard(t) + changeSummaryHTML(t.id) + todayHTML(t, days, mine, pl) + prioList(t) + leadersHTML(t) + (musts().some(function (m) { return mustTAs(m, t).length || m.lead === 'TA'; }) ? mustHTML(t) : '') + (prios().some(function (p) { return WP.pillarOfP(p) === 'enrolment'; }) ? farmCard(mine ? 'Use it on enrolment visits: map the farmer’s field, protect household maize first, then show what the rest of the land could earn. It works on a phone, in the field.' : 'TAs use it on enrolment visits to map a farmer’s field, protect household maize and show what the rest of the land could earn.') : '');
     h += '<section class="sec">' + secHead('calendar', (mine ? 'Your plan' : 'The plan') + ' for the rest of the week', mine ? 'Worked out from the priorities and your groups’ data. Mark each task done on the day, or flag it if it cannot be done.' : '') + dayBlocks(days) + '</section>';
     return h;
   }
   function daHome(o) {
     S.ta = o.id; S.zone = o.zoneId;
-    var r = comp(S.region).byDA[o.id], dpl = peekPlan(o.id), h = unitCard(o) + changeSummaryHTML(o.id) + todayHTML(o, dpl ? effDays(dpl, r) : r.plan.days, S.role === 'da', dpl) + prioList(o);
+    var r = comp(S.region).byDA[o.id], dpl = peekPlan(o.id), h = unitCard(o) + changeSummaryHTML(o.id) + todayHTML(o, dpl ? effDays(dpl, r) : r.plan.days, S.role === 'da', dpl) + prioList(o) + leadersHTML(o);
     h += '<section class="sec">' + secHead('calendar', (S.role === 'da' ? 'Your plan' : 'The plan') + ' for the rest of the week', '') + dayBlocks(effDays(peekPlan(o.id) || {}, r)) + '</section>';
     h += '<section class="sec">' + secHead('shop', S.role === 'da' ? 'Your dukas' : 'Dukas', '', o.dukas.length) + '<ul class="clist">' + o.dukas.map(function (d) { return '<li class="crow static"><span class="cr-n"><b>' + esc(d.name) + '</b><small>' + esc(d.village) + '</small></span></li>'; }).join('') + '</ul></section>';
     return h;
@@ -1965,7 +1967,191 @@
     return h;
   }
 
+  /* ---------- the Director's goals for the half or the year, and the leagues ----------
+     The Director sets a few goals for the period. Each region's share comes from its own data: a % reads its own
+     data set, a number is split by its share of that data set, and a measure with no data set behind it gives every
+     region the same share. Regions are ranked on the Director's goals; areas, zones, TAs and Duka Assistants on the
+     RM's priorities for the week. People see the top five and their own place, never the full list of people. */
+  function gPer() { return WP.PERIODS[S.goals.period] || WP.PERIODS.H2; }
+  function countryUnit() { var a = []; DATA.regions.forEach(function (r) { a = a.concat(r.areas); }); return { id: 'country', name: 'All regions', country: true, areas: a }; }
+  var gCache = {};
+  function goalCalc(u, d) {
+    d = d == null ? S.day : d;
+    var key = u.id + '|' + d + '|' + JSON.stringify(S.goals);
+    if (!gCache[key]) { if (Object.keys(gCache).length > 60) gCache = {}; gCache[key] = WP.goalScore(S.goals, u, DATA.regions, d); }
+    return gCache[key];
+  }
+  function ord(n) { var s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); }
+  function moveTxt(now, before) { if (before == null || before === now) return 'the same place as last week'; var k = Math.abs(before - now); return (before > now ? 'up ' : 'down ') + k + (k === 1 ? ' place' : ' places') + ' since last week'; }
+  function moveChip(now, before) {
+    if (before == null) return '';
+    if (before === now) return '<span class="mv same" title="Same place as last week"><span class="sr">same place as last week</span>–</span>';
+    var up = before > now, k = Math.abs(before - now);
+    return '<span class="mv ' + (up ? 'up' : 'down') + '"><span aria-hidden="true">' + (up ? '▲' : '▼') + k + '</span><span class="sr">' + (up ? 'up ' : 'down ') + k + ' since last week</span></span>';
+  }
+  /* best first; ties go by name so the order never jumps about */
+  function ranked(list) {
+    var a = list.slice().sort(function (x, y) { return (y.v - x.v) || String(x.name).localeCompare(String(y.name)); });
+    a.forEach(function (x, i) { x.rank = i + 1; });
+    if (list.length && list[0].prev != null) list.slice().sort(function (x, y) { return (y.prev - x.prev) || String(x.name).localeCompare(String(y.name)); }).forEach(function (x, i) { x.prevRank = i + 1; });
+    return a;
+  }
+  function regionLeague() {
+    return ranked(DATA.regions.map(function (r) { var c = goalCalc(r), p = goalCalc(r, -1); return { id: r.id, name: r.name, sub: 'RM ' + r.rm, v: c.score, prev: p.score, calc: c, u: r }; }));
+  }
+  function goalTargetText(g) {
+    var m = M[g.metric], per = gPer();
+    if (WP.goalMode(g) === 'pct') return g.target + '% ' + WP.BASES[m.of].label + ' by ' + per.end;
+    return amt(g.metric, g.target) + ' across the country by ' + per.end;
+  }
+  function splitText(g) {
+    var m = M[g.metric];
+    if (WP.goalMode(g) === 'pct') return 'Each region: ' + g.target + '% of its own ' + WP.BASES[m.of].short + '.';
+    if (m.of && WP.GOAL_OF[m.of]) return 'Shared out by each region’s ' + WP.BASES[m.of].short + ', so a region with more of it carries more.';
+    return 'No data set sits behind this measure, so every region gets the same share: ' + amt(g.metric, g.target / DATA.regions.length) + '.';
+  }
+  function shareWord(g, it) { var m = M[g.metric]; return it.how === 'pct' ? g.target + '% of your ' + WP.BASES[m.of].short : it.how === 'share' ? 'shared by your ' + WP.BASES[m.of].short : 'the same for every region'; }
+  function goalLine(g, it, u, extra) {
+    var v = it.prog * 100, st = statusFromScore(v), per = gPer(), p0 = { metric: g.metric, pillar: g.pillar };
+    var shareTxt = u.country ? esc(goalTargetText(g)) + '.' : (S.role === 'rm' ? 'Your share: ' : 'Share: ') + amt(g.metric, it.target) + ' by ' + per.end + ' (' + shareWord(g, it) + ').';
+    var s = 'Done so far: ' + amt(g.metric, it.done) + '. By now about ' + amt(g.metric, it.expected) + ' should be done.' + (it.done < it.target && it.weeksLeft >= 1 ? ' To finish: about ' + amt(g.metric, it.perWeek) + ' a week for the ' + Math.round(it.weeksLeft) + ' weeks left.' : it.done >= it.target ? ' The share is already done.' : '');
+    return '<li class="pl">' + pIcon(p0) + '<div class="pl-b"><span class="pl-p">' + esc(WP.PILLARS[WP.pillarOfP(p0)].label) + '</span><div class="pl-t"><b>' + esc(g.title) + '</b><span class="pl-w">' + g.weight + '%</span></div>' +
+      '<p class="pl-s">' + shareTxt + '</p><p class="pl-s">' + s + '</p>' + (extra || '') +
+      '<div class="pl-bar"><i class="' + fcls(st) + '" style="width:' + Math.min(100, v) + '%"></i></div>' +
+      '<details><summary>How is this worked out?</summary><p>' + esc(splitText(g)) + '</p><p>The pace line runs straight from the start of ' + esc(per.label) + ' to ' + esc(per.end) + '. We are ' + Math.round(it.elapsed * 100) + '% of the way. ' + (WP.goalMode(g) === 'pct' ? 'A percentage counts everything done on that data set so far.' : 'A number counts what was done in the period.') + ' The number (' + Math.round(v) + ') is how much of the pace line is done, out of 100. A goal ahead of its pace counts as 100, so one goal cannot cover for another.</p><p>Prototype: the weeks before the week of 9 November are made up from each person’s usual pace.</p></details>' +
+      '</div><div class="pl-r"><span class="pl-n num">' + Math.round(v) + '</span>' + stateLine(v) + '</div></li>';
+  }
+  function shortGoal(g) { return { dsales: 'Duka sales', hvc: 'HVC', repaid: 'Repay', clients: 'Clients', groups: 'Groups' }[g.metric] || M[g.metric].label.split(' ')[0]; }
+  function regionTable(lg, meId) {
+    var G = S.goals.list;
+    return '<div class="scroll"><table class="lgt"><thead><tr><th>Place</th><th>Region</th><th class="r">Score</th>' + G.map(function (g) { return '<th class="r" title="' + esc(g.title) + '">' + esc(shortGoal(g)) + '</th>'; }).join('') + (S.role === 'dir' ? '<th></th>' : '') + '</tr></thead><tbody>' +
+      lg.map(function (x) {
+        return '<tr' + (x.id === meId ? ' class="me"' : '') + '><td class="n"><b>' + ord(x.rank) + '</b> ' + moveChip(x.rank, x.prevRank) + '</td><td><b>' + esc(x.name) + '</b><div class="muted" style="font-size:13px">' + esc(x.sub) + '</div></td><td class="r n"><b>' + Math.round(x.v) + '</b></td>' +
+          x.calc.items.map(function (it) { var v = it.prog * 100; return '<td class="r n"><span class="dot ' + fcls(statusFromScore(v)) + '" aria-hidden="true"></span>' + Math.round(v) + '</td>'; }).join('') +
+          (S.role === 'dir' ? '<td><button class="btn small" data-act="openRM" data-id="' + x.id + '">Open as the RM</button></td>' : '') + '</tr>';
+      }).join('') + '</tbody></table></div>';
+  }
+  function dirHome() {
+    var per = gPer(), cu = countryUnit(), cs = goalCalc(cu), lg = regionLeague(), G = S.goals.list, ws = sum(G, function (g) { return g.weight; });
+    var wi = -1, wv = 1e9; cs.items.forEach(function (it, i) { if (it.prog * 100 < wv) { wv = it.prog * 100; wi = i; } });
+    var el = cs.items.length ? Math.round(cs.items[0].elapsed * 100) : 0, lead = lg[0];
+    var h = '<section class="poster" aria-label="Country">' + LEAF + '<div class="po-main"><div class="po-id"><span class="po-lv">Country</span><h1>All regions</h1><span class="po-who">Director · goals for ' + esc(per.label) + '</span></div><div class="po-scores">' + scoreBox('Goals', cs.score) + '</div></div>' +
+      '<p class="po-say">The regions are ' + arc(sayOf(cs.score)) + ' on your goals for ' + esc(per.label) + ', ' + el + '% of the way through ' + (S.goals.period === 'Y' ? 'the year' : 'the half') + '.' + (wi >= 0 && wv < 95 ? ' Most help needed on <b>' + esc(G[wi].title) + '</b>.' : '') + '</p>' +
+      (lead ? '<p class="po-rank">' + uic('trophy') + '<span><b>' + esc(lead.name) + ' leads the country</b>' + (lead.prevRank && lead.prevRank !== 1 ? ', up from ' + ord(lead.prevRank) + ' last week' : '') + '. ' + lg.slice(1, 3).map(function (x) { return esc(x.name) + ' is ' + ord(x.rank); }).join(', ') + '.</span></p>' : '') + '</section>';
+    if (ws !== 100) h += '<p class="note warn sec">The goal weights total ' + ws + '%. Set them to 100 under Goals.</p>';
+    h += '<section class="sec">' + secHead('target', 'Your goals for ' + esc(per.label), esc(per.long) + '. The whole country against each goal.', G.length) + '<ul class="plist2 sheet">' + G.map(function (g, i) { return goalLine(g, cs.items[i], cu); }).join('') + '</ul></section>';
+    h += '<section class="sec">' + secHead('trophy', 'Regions on your goals', 'Best first. Each region is scored against its own share, so the biggest region does not win by size. ▲▼ is the change since last week.', lg.length) + regionTable(lg, null) + '</section>';
+    return h;
+  }
+  /* the RM's region against the Director's goals: its place among the regions and what each goal still needs */
+  function goalStripHTML(u) {
+    if (!u.areas || !S.goals.list.length) return '';
+    var per = gPer(), c = goalCalc(u), lg = regionLeague(), me = lg.filter(function (x) { return x.id === u.id; })[0], G = S.goals.list;
+    var all = prios().concat(dprios()), served = G.map(function (g) { var ex = all.filter(function (p) { return p.metric === g.metric; }); return ex.length ? ex : all.filter(function (p) { return WP.pillarOfP(p) === g.pillar; }); });
+    var n = served.filter(function (l) { return l.length; }).length, mine = S.role === 'rm';
+    var h = '<section class="sec">' + secHead('trophy', 'The Director’s goals for ' + esc(per.label), esc(per.long) + '. ' + (mine ? 'Your' : 'The') + ' region’s share of each goal comes from its own data.', G.length);
+    h += '<div class="lgband"><p><b>' + esc(u.name) + (me.rank === 1 ? ' leads the country' : ' is ' + ord(me.rank) + ' of ' + lg.length + ' regions') + '</b> on the Director’s goals, ' + moveTxt(me.rank, me.prevRank) + '.</p><ol class="lgmini">' +
+      lg.map(function (x) { return '<li' + (x.id === u.id ? ' class="me"' : '') + '><span class="lg-r">' + ord(x.rank) + '</span><span class="lg-n">' + esc(x.name) + '</span><b class="num">' + Math.round(x.v) + '</b></li>'; }).join('') + '</ol></div>';
+    h += '<p class="sub" style="margin:12px 0 10px">' + (mine ? 'Your' : 'The RM’s') + ' priorities this week serve <b>' + n + ' of the ' + G.length + '</b> goals.' + (n < G.length ? ' A goal with no priority this week can still move, but nobody is planned to push it.' : '') + '</p>';
+    h += '<ul class="plist2 sheet">' + G.map(function (g, i) { var l = served[i]; return goalLine(g, c.items[i], u, '<p class="pl-s pl-you"><b>This week:</b> ' + (l.length ? l.map(function (p) { return esc(p.title); }).join(', ') + (l.length === 1 ? ' serves' : ' serve') + ' this goal.' : 'none of the priorities serves this goal.') + '</p>'); }).join('') + '</ul></section>';
+    return h;
+  }
+
+  /* weekly leagues on the RM's priorities: this week, most improved since last week, best average over eight weeks */
+  function meanOf(ids, sc) { return ids.length ? sum(ids, function (id) { return sc[id]; }) / ids.length : 0; }
+  function lgVals(u) {
+    if (u.role === 'DA') return { v: comp(S.region).byDA[u.id].score, prev: null, avg: null };
+    var ids = idsUnder(u), h = histFor(), n = h.weeks.length;
+    return { v: meanOf(ids, h.weeks[n - 1].score), prev: meanOf(ids, h.weeks[n - 2].score), avg: sum(h.weeks, function (w) { return meanOf(ids, w.score); }) / n };
+  }
+  function tasIn(zs) { var o = []; zs.forEach(function (z) { z.tas.forEach(function (t) { o.push(t); }); }); return o; }
+  function dasIn(zs) { var o = []; zs.forEach(function (z) { (z.das || []).forEach(function (t) { o.push(t); }); }); return o; }
+  function lgEntry(x, cat) {
+    var L = lgVals(x), isP = !(x.areas || x.zones || x.tas);
+    return { id: x.id, u: x, name: unitName(x), sub: x.zones ? 'AC ' + x.ac : x.tas ? 'ZS ' + x.zs : x.role === 'DA' ? DATA.byId[x.zoneId].name : 'TA ' + x.name, person: isP,
+      v: cat === 'up' ? L.v - L.prev : cat === 'avg' ? L.avg : L.v, prev: cat === 'week' && L.prev != null ? L.prev : null };
+  }
+  function lgRank(list, u, cat) { var r = ranked(list.map(function (x) { return lgEntry(x, cat || 'week'); })); return { list: r, me: r.filter(function (x) { return x.id === u.id; })[0] }; }
+  /* one line on the poster: where this unit stands among its peers */
+  function rankLine(u) {
+    if (S.wk !== 1) return '';
+    var mine = u.id === homeUnit().id, txt = '';
+    if (u.areas) {
+      if (!S.goals.list.length) return '';
+      var lg = regionLeague(), me = lg.filter(function (x) { return x.id === u.id; })[0], nm = mine ? 'Your region' : esc(u.name);
+      txt = '<b>' + nm + (me.rank === 1 ? ' leads the country' : ' is ' + ord(me.rank) + ' of ' + lg.length + ' regions') + '</b> on the Director’s goals for ' + esc(gPer().label) + ', ' + moveTxt(me.rank, me.prevRank) + '.';
+    } else if (u.zones) {
+      var reg = DATA.byId[u.regionId], a = lgRank(reg.areas, u), an = mine ? 'Your area' : esc(u.name);
+      txt = '<b>' + an + (a.me.rank === 1 ? ' leads the ' + a.list.length + ' areas' : ' is ' + ord(a.me.rank) + ' of ' + a.list.length + ' areas') + '</b> in ' + esc(reg.name) + ' this week, ' + moveTxt(a.me.rank, a.me.prevRank) + '.';
+    } else if (u.tas) {
+      var ar = DATA.byId[u.areaId], z1 = lgRank(ar.zones, u), z2 = lgRank(allZones(DATA.byId[u.regionId]), u), zn = mine ? 'Your zone' : esc(u.name);
+      txt = '<b>' + zn + (z1.me.rank === 1 ? ' leads the ' + z1.list.length + ' zones in ' + esc(ar.name) : ' is ' + ord(z1.me.rank) + ' of ' + z1.list.length + ' zones in ' + esc(ar.name)) + '</b> this week, ' + moveTxt(z1.me.rank, z1.me.prevRank) + '. In ' + esc(DATA.byId[u.regionId].name) + ' it is ' + ord(z2.me.rank) + ' of ' + z2.list.length + '.';
+    } else {
+      var ar2 = DATA.byId[u.areaId], isD = u.role === 'DA', l = lgRank(isD ? dasIn(ar2.zones) : tasIn(ar2.zones), u), who = mine ? 'You are' : esc(u.name) + ' is', lead = mine ? 'You lead' : esc(u.name) + ' leads';
+      txt = '<b>' + (l.me.rank === 1 ? lead + ' the ' + l.list.length + (isD ? ' Duka Assistants' : ' TAs') : who + ' ' + ord(l.me.rank) + ' of ' + l.list.length + (isD ? ' Duka Assistants' : ' TAs')) + '</b> in ' + esc(ar2.name) + ' this week' + (isD ? '' : ', ' + moveTxt(l.me.rank, l.me.prevRank)) + '.';
+    }
+    return '<p class="po-rank">' + uic('trophy') + '<span>' + txt + '</span></p>';
+  }
+  var LG_CATS = [['week', 'This week'], ['up', 'Most improved'], ['avg', 'Best over 8 weeks']];
+  function leadersHTML(u) {
+    if (S.wk !== 1) return '';
+    var opts, person = !(u.areas || u.zones || u.tas), ar = person ? DATA.byId[u.areaId] : null;
+    if (u.areas) opts = [['area', 'Areas', u.areas], ['zone', 'Zones', allZones(u)], ['ta', 'TAs', tasIn(allZones(u))]];
+    else if (u.zones) opts = [['zone', 'Zones', u.zones], ['ta', 'TAs', tasIn(u.zones)]];
+    else if (u.tas) opts = [['ta', 'TAs', u.tas], ['da', 'Duka Assistants', u.das || []]];
+    else if (u.role === 'DA') opts = [['da', 'Duka Assistants', dasIn(ar.zones)]];
+    else opts = [['ta', 'TAs', tasIn(ar.zones)]];
+    var lv = opts.filter(function (o) { return o[0] === S.lgLv; })[0] || opts[0], cats = lv[0] === 'da' ? LG_CATS.slice(0, 1) : LG_CATS, cat = cats.filter(function (c) { return c[0] === S.lgCat; })[0] || cats[0];
+    var r = ranked(lv[2].map(function (x) { return lgEntry(x, cat[0]); })), top = r.slice(0, 5), selfId = S.role === 'ta' ? sTa().id : S.role === 'da' ? sDa().id : null;
+    var me = selfId && r.filter(function (x) { return x.id === selfId; })[0];
+    var where = person ? ar.name : u.name, many = lv[0] === 'ta' || lv[0] === 'da';
+    var title = person ? 'Top 5 ' + (lv[0] === 'da' ? 'Duka Assistants' : 'TAs') + ' in ' + esc(where) : 'Leaders in ' + esc(where);
+    var sub = (lv[0] === 'da' ? 'On the duka priorities.' : 'On the RM’s priorities.') + ' Each is scored against its own pace, so size does not decide. ' + (many ? 'Only the top five are shown' + (person ? ', with your own place.' : '. The full list is on the board below.') : '');
+    var h = '<section class="sec lead5">' + secHead('trophy', title, sub) + '<div class="lgctl">';
+    if (opts.length > 1) h += '<div class="seg" role="group" aria-label="Who">' + opts.map(function (o) { return '<button data-act="lgLv" data-v="' + o[0] + '" aria-pressed="' + (o === lv) + '">' + esc(o[1]) + '</button>'; }).join('') + '</div>';
+    if (cats.length > 1) h += '<div class="seg" role="group" aria-label="Ranked by">' + cats.map(function (c) { return '<button data-act="lgCat" data-v="' + c[0] + '" aria-pressed="' + (c === cat) + '">' + esc(c[1]) + '</button>'; }).join('') + '</div>';
+    h += '</div><ol class="lb">';
+    function row(x) {
+      var val = cat[0] === 'up' ? (x.v >= 0 ? '+' : '−') + Math.abs(x.v).toFixed(1) : String(Math.round(x.v));
+      return '<li class="' + (x.id === selfId ? 'me' : '') + (x.rank === 1 ? ' first' : '') + '"><span class="lb-r">' + ord(x.rank) + '</span><span class="lb-n"><b>' + esc(x.name) + (x.id === selfId ? ' (you)' : '') + '</b><small>' + esc(x.sub) + '</small></span><span class="lb-v num">' + val + (cat[0] === 'up' ? '<small>points</small>' : '') + '</span>' + moveChip(x.rank, x.prevRank) + '</li>';
+    }
+    h += top.map(row).join('');
+    if (me && me.rank > 5) h += '<li class="gap" aria-hidden="true">⋯</li>' + row(me);
+    h += '</ol>' + (cat[0] === 'up' ? '<p class="sub" style="margin-top:8px">Most improved: score this week minus last week, in points.</p>' : cat[0] === 'avg' ? '<p class="sub" style="margin-top:8px">The average score over the last eight weeks: who keeps it up, not just this week.</p>' : '') + '</section>';
+    return h;
+  }
+
+  /* the Director's Goals tab: a few goals, a period, and each region's share worked out from the data */
+  function goalDefault(metric) {
+    var g = { id: 'tmp', metric: metric, mode: 'num', target: 1, weight: 1 }, it = WP.goalScore({ period: S.goals.period, list: [g] }, countryUnit(), DATA.regions, S.day).items[0];
+    var full = it.elapsed > 0 ? it.done / it.elapsed : 0, p10 = Math.pow(10, Math.max(0, Math.floor(Math.log10(Math.max(1, full))) - 1));
+    return Math.max(1, Math.round(full / p10) * p10);
+  }
+  function goalsEditor() {
+    var G = S.goals.list, per = gPer(), ro = S.role !== 'dir', tot = sum(G, function (g) { return g.weight; });
+    var h = '<div class="top-row"><h2 style="font-size:20px">' + (ro ? 'The Director’s goals for ' : 'Your goals for ') + esc(per.label) + '</h2><p class="sub" style="margin-top:4px">A few goals for the half or the year. Each region’s share comes from its own data: a percentage reads each region’s own data set, a number is shared out by each region’s part of that data set, and a measure with no data set behind it gives every region the same share. RMs see their share and their place on their home.</p></div>';
+    h += '<div class="panel sec"><label class="field" style="flex-direction:row;align-items:center;gap:10px;flex-wrap:wrap"><span style="text-transform:none;letter-spacing:0;font-size:15px;color:var(--ink)"><b>Period</b></span><select id="goalPer"' + (ro ? ' disabled' : '') + '>' + Object.keys(WP.PERIODS).map(function (k) { return '<option value="' + k + '"' + (k === S.goals.period ? ' selected' : '') + '>' + esc(WP.PERIODS[k].label + ' · ' + WP.PERIODS[k].long) + '</option>'; }).join('') + '</select></label></div>';
+    h += '<div class="scroll sec"><table class="gtab"><thead><tr><th>Goal</th><th>Pillar</th><th>Measure</th><th class="r">Target</th><th class="r">Weight</th>' + (ro ? '' : '<th></th>') + '</tr></thead><tbody>';
+    G.forEach(function (g, i) {
+      var m = M[g.metric], canPct = m.of === 'season' || m.of === 'due';
+      if (ro) { h += '<tr><td><b>' + esc(g.title) + '</b></td><td>' + pTag(g) + esc(WP.PILLARS[WP.pillarOfP(g)].label) + '</td><td>' + esc(m.label) + '</td><td class="r">' + esc(goalTargetText(g)) + '</td><td class="r n">' + g.weight + '%</td></tr>'; return; }
+      h += '<tr><td><input type="text" data-gf="title" data-gi="' + i + '" value="' + esc(g.title) + '" aria-label="Goal name"></td>' +
+        '<td><select data-gf="pillar" data-gi="' + i + '" aria-label="Pillar">' + Object.keys(WP.PILLARS).map(function (k) { return '<option value="' + k + '"' + (k === WP.pillarOfP(g) ? ' selected' : '') + '>' + esc(WP.PILLARS[k].label) + '</option>'; }).join('') + '</select></td>' +
+        '<td><select data-gf="metric" data-gi="' + i + '" aria-label="Measure">' + Object.keys(M).filter(function (k) { return M[k].kind !== 'rule'; }).map(function (k) { return '<option value="' + k + '"' + (k === g.metric ? ' selected' : '') + '>' + esc(M[k].label) + (M[k].owner === 'DA' ? ' (duka)' : '') + '</option>'; }).join('') + '</select></td>' +
+        '<td class="r"><div class="pe-s" style="justify-content:flex-end"><input type="number" min="0" data-gf="target" data-gi="' + i + '" value="' + g.target + '" aria-label="Target" style="width:140px">' +
+        (canPct ? '<select data-gf="mode" data-gi="' + i + '" aria-label="A percentage or a number"><option value="pct"' + (WP.goalMode(g) === 'pct' ? ' selected' : '') + '>% ' + esc(WP.BASES[m.of].label) + '</option><option value="num"' + (WP.goalMode(g) === 'num' ? ' selected' : '') + '>' + esc(m.unit) + ' in all</option></select>' : '<span class="pe-u">' + esc(m.unit) + ' in all</span>') + '</div></td>' +
+        '<td class="r"><input type="number" min="0" max="100" data-gf="weight" data-gi="' + i + '" value="' + g.weight + '" aria-label="Weight" style="width:70px"></td><td><button class="btn small" data-act="gRemove" data-i="' + i + '"' + (G.length <= 1 ? ' disabled' : '') + '>Remove</button></td></tr>';
+    });
+    h += '</tbody><tfoot><tr><td colspan="4"><b>Total</b></td><td class="r n"><span class="total ' + (tot === 100 ? 'good' : 'bad') + '">' + tot + '%</span></td>' + (ro ? '' : '<td></td>') + '</tr></tfoot></table></div>';
+    if (!ro) h += '<div class="planhd" style="margin-top:10px">' + (tot !== 100 ? '<span class="note warn">The weights total ' + tot + '%. They must total 100.</span>' : '') + '<button class="btn small" data-act="gBalance">Balance to 100</button><button class="btn small" data-act="gAdd"' + (G.length >= 5 ? ' disabled' : '') + '>Add a goal</button><button class="btn small" data-act="gReset">Reset</button></div>';
+    // each region's share, worked out from the data
+    h += '<section class="sec">' + secHead('globe', 'Each region’s share', 'Worked out from each region’s own data. With no data set behind a measure, every region gets the same share.') + '<div class="scroll"><table class="gtab"><thead><tr><th>Region</th>' + G.map(function (g) { return '<th class="r">' + esc(g.title) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      DATA.regions.map(function (r) { var c = goalCalc(r); return '<tr><td><b>' + esc(r.name) + '</b></td>' + c.items.map(function (it, i) { return '<td class="r n">' + esc(amt(G[i].metric, it.target)) + '<div class="muted" style="font-size:12px">' + esc(it.how === 'pct' ? G[i].target + '% of its own' : it.how === 'share' ? 'by its ' + WP.BASES[M[G[i].metric].of].short : 'same for all') + '</div></td>'; }).join('') + '</tr>'; }).join('') +
+      '</tbody></table></div><ul class="sub" style="margin:10px 0 0 18px">' + G.map(function (g) { return '<li><b>' + esc(g.title) + ':</b> ' + esc(splitText(g)) + '</li>'; }).join('') + '</ul></section>';
+    return h;
+  }
   function viewHome() {
+    if (S.role === 'dir') return dirHome();
     if (S.wk !== 1) return offWeek();
     var u = curUnit();
     var back = '';
@@ -1973,7 +2159,7 @@
     if (u.role === 'DA') return back + daHome(u);
     if (!u.areas && !u.zones && !u.tas) return back + territoryHome(u);
     var zs0 = u.tas ? [u] : u.zones ? u.zones : allZones(u);
-    return back + unitCard(u) + waitingHTML() + (u.zones && S.role === 'ac' ? acActionsHTML(u) : '') + supportHTML(zs0) + gapHTML(u) + prioList(u) + mustHTML(u) + stawiHTML(u) + boardHTML(u) + (u.areas ? closeOutHTML() : '');
+    return back + unitCard(u) + goalStripHTML(u) + waitingHTML() + (u.zones && S.role === 'ac' ? acActionsHTML(u) : '') + supportHTML(zs0) + gapHTML(u) + prioList(u) + mustHTML(u) + leadersHTML(u) + stawiHTML(u) + boardHTML(u) + (u.areas ? closeOutHTML() : '');
   }
   function dukaSetHTML() {
     var l = dpriosWk(), ro = S.role !== 'rm' || S.wk === 0, tot = sum(l, function (p) { return p.weight; });
@@ -2030,6 +2216,7 @@
     return viewPriorities() + mustSetHTML() + dukaSetHTML();
   }
   function viewPrioMerged() {
+    if (S.role === 'dir') return goalsEditor();
     var cal = calendarHTML();
     if (planWeek()) return cal + planWeekHTML();
     if (S.wk === 0) return cal + viewPriorities() + mustSetHTML() + dukaSetHTML();
@@ -2173,7 +2360,7 @@
   function ents(o) { return Object.keys(o || {}).map(function (k) { return { k: k, v: o[k] }; }); }
   function unents(l) { var o = {}; (l || []).forEach(function (e) { o[e.k] = e.v; }); return o; }
   function docData(path) {
-    if (path === 'wp/plan') return { v: 1, prios: ents(S.prios), dprios: ents(S.dprios), wkPrios: ents(S.wkPrios), wkDprios: ents(S.wkDprios), wkPub: ents(S.wkPub), wkPubSnap: ents(S.wkPubSnap), wkExc: ents(S.wkExc), fixedHrs: ents(S.fixedHrs), moveMin: ents(S.moveMin), acc: ents(S.acc), support: ents(S.support), done: ents(S.done), acts: ents(S.acts), closed: ents(S.closed), musts: ents(S.musts), wkMusts: ents(S.wkMusts), mustSt: ents(S.mustSt) };
+    if (path === 'wp/plan') return { v: 1, prios: ents(S.prios), dprios: ents(S.dprios), wkPrios: ents(S.wkPrios), wkDprios: ents(S.wkDprios), wkPub: ents(S.wkPub), wkPubSnap: ents(S.wkPubSnap), wkExc: ents(S.wkExc), fixedHrs: ents(S.fixedHrs), moveMin: ents(S.moveMin), acc: ents(S.acc), support: ents(S.support), done: ents(S.done), acts: ents(S.acts), closed: ents(S.closed), musts: ents(S.musts), wkMusts: ents(S.wkMusts), mustSt: ents(S.mustSt), goals: S.goals };
     var out = [];
     Object.keys(S.plans).forEach(function (k) { var pl = S.plans[k]; if (pl.status === 'proposed' && !pl.days && !pl.log.length) return; var c = copyOf(pl); delete c.snap; out.push({ k: k, v: c }); });
     return { v: 1, plans: out };
@@ -2183,7 +2370,7 @@
       var pr = unents(d.prios), dp = unents(d.dprios);
       Object.keys(pr).forEach(function (r) { S.prios[r] = pr[r]; }); Object.keys(dp).forEach(function (r) { S.dprios[r] = dp[r]; });
       S.wkPrios = unents(d.wkPrios); S.wkDprios = unents(d.wkDprios); S.wkPub = unents(d.wkPub); S.wkPubSnap = unents(d.wkPubSnap); S.wkExc = unents(d.wkExc); S.fixedHrs = unents(d.fixedHrs); S.moveMin = unents(d.moveMin); S.acc = unents(d.acc);
-      S.support = unents(d.support); S.done = unents(d.done); S.acts = unents(d.acts); S.closed = unents(d.closed); S.musts = unents(d.musts); S.wkMusts = unents(d.wkMusts); S.mustSt = unents(d.mustSt);
+      S.support = unents(d.support); S.done = unents(d.done); S.acts = unents(d.acts); S.closed = unents(d.closed); S.musts = unents(d.musts); S.wkMusts = unents(d.wkMusts); S.mustSt = unents(d.mustSt); if (d.goals && d.goals.list) S.goals = d.goals;
     } else S.plans = unents(d.plans);
   }
   function saveState(st) {
@@ -2277,6 +2464,7 @@
   }
   function whoOptions() {
     var h = '';
+    if (S.role === 'dir') return '<option value="country">All regions</option>';
     if (S.role === 'rm') return DATA.regions.map(function (r) { return '<option value="' + r.id + '">' + esc(r.name) + '</option>'; }).join('');
     DATA.regions.forEach(function (rg) {
       if (S.role === 'ac') { h += '<optgroup label="' + esc(rg.name) + '">' + rg.areas.map(function (a) { return '<option value="' + a.id + '">' + esc(a.name) + ' · ' + esc(a.ac) + '</option>'; }).join('') + '</optgroup>'; return; }
@@ -2314,17 +2502,18 @@
   };
   function viewHead() {
     var v = VHEAD[S.tab]; if (!v) return '';
-    return '<header class="vhead"><span class="vh-ic">' + uic(v[0]) + '</span><div><span class="vh-ey">' + v[1] + ' · ' + esc(unitName(curUnit())) + '</span><h1>' + esc(tabLabel(S.tab)) + '</h1><p>' + esc(v[2]) + '</p></div></header>';
+    if (S.role === 'dir' && S.tab === 'priorities') v = ['target', 'Plan', 'Set a few goals for the half or the year. Each region’s share is worked out from its own data.'];
+    return '<header class="vhead"><span class="vh-ic">' + uic(v[0]) + '</span><div><span class="vh-ey">' + v[1] + ' · ' + esc(S.role === 'dir' ? 'All regions' : unitName(curUnit())) + '</span><h1>' + esc(tabLabel(S.tab)) + '</h1><p>' + esc(v[2]) + '</p></div></header>';
   }
   function render() {
     ACC_SET = 'ta';
     ensure();
     $('roleSel').value = S.role;
     var ws = $('whoSel'); ws.innerHTML = whoOptions();
-    ws.value = S.role === 'rm' ? S.region : S.role === 'ac' ? S.sArea : S.role === 'zs' ? S.sZone : S.role === 'ta' ? S.sTa : S.sDa;
+    ws.value = S.role === 'dir' ? 'country' : S.role === 'rm' ? S.region : S.role === 'ac' ? S.sArea : S.role === 'zs' ? S.sZone : S.role === 'ta' ? S.sTa : S.sDa;
     $('wkSel').innerHTML = WEEKS.map(function (w, i) { return '<option value="' + i + '">' + wkLabel(i) + ' · ' + w[2] + ' · ' + wkStatus(i) + '</option>'; }).join('');
     $('wkSel').value = String(S.wk); $('dayCtl').hidden = S.wk !== 1; $('daySel').value = String(S.day);
-    $('path').innerHTML = pathHTML();
+    $('path').innerHTML = S.role === 'dir' ? '<span class="crumb"><small>Country</small><b aria-current="page">All regions</b></span>' : pathHTML();
     $('tabs').innerHTML = tabsHTML(); fitTabs(); requestAnimationFrame(fitTabs);
     $('view').innerHTML = viewHead() + ((S.wk !== 1 && S.tab !== 'priorities' && S.tab !== 'data' && S.tab !== 'home') ? offWeek() : VIEWS[S.tab]());
     try { history.replaceState(null, '', '#' + S.tab); } catch (e) { /* hash is a convenience only */ }
@@ -2389,6 +2578,13 @@
     if (act === 'collapseAll') { allZones(region()).forEach(function (z) { S.open[z.id] = false; S.open[z.areaId] = true; }); return render(); }
     if (act === 'plan') { leaveEdit(); var t = DATA.byId[b.dataset.id]; S.region = t.regionId; S.ta = t.id; S.zone = t.zoneId; S.prio = null; return setTab('week'); }
     if (act === 'thisWeek') { S.wk = 1; return render(); }
+    if (act === 'openRM') { S.role = 'rm'; S.region = b.dataset.id; S.at = null; S.zone = null; S.ta = null; S.prio = null; S.tab = 'home'; render(); window.scrollTo(0, 0); return; }
+    if (act === 'lgLv') { S.lgLv = b.dataset.v; return render(); }
+    if (act === 'lgCat') { S.lgCat = b.dataset.v; return render(); }
+    if (act === 'gRemove') { S.goals.list.splice(+b.dataset.i, 1); toast('Goal removed.'); return render(); }
+    if (act === 'gBalance') { var gl = S.goals.list, gt = sum(gl, function (g) { return g.weight; }); gl.forEach(function (g) { g.weight = gt ? Math.round(g.weight / gt * 100) : Math.round(100 / gl.length); }); gl[0].weight += 100 - sum(gl, function (g) { return g.weight; }); return render(); }
+    if (act === 'gReset') { S.goals = WP.defaultGoals(); toast('Back to the sample goals.'); return render(); }
+    if (act === 'gAdd') { var usedG = S.goals.list.map(function (g) { return g.metric; }), ng = Object.keys(M).filter(function (k) { return M[k].kind !== 'rule' && usedG.indexOf(k) < 0; })[0] || 'groups'; S.uid++; S.goals.list.push({ id: 'g' + Date.now().toString(36) + S.uid, metric: ng, pillar: WP.pillarOf(ng), title: M[ng].label, mode: 'num', target: goalDefault(ng), weight: 0 }); toast('Goal added. Set its target and weight.'); return render(); }
     if (act === 'actDone' || act === 'actNot') { S.acts[b.dataset.k] = { status: act === 'actDone' ? 'done' : 'not', note: ($('actNote' + b.dataset.n).value || '').trim() }; toast(act === 'actDone' ? 'Marked done.' : 'Marked not done. Keep it for tomorrow.'); return render(); }
     if (act === 'closeWeek') {
       var r9 = comp(S.region), its = [];
@@ -2441,7 +2637,7 @@
     if (act === 'resetAsk') { S.confirmReset = true; return render(); }
     if (act === 'resetNo') { S.confirmReset = false; return render(); }
     if (act === 'resetYes') {
-      S.confirmReset = false; DATA.regions.forEach(function (r) { S.prios[r.id] = WP.defaultPriorities(r.id); S.dprios[r.id] = WP.defaultDukaPriorities(r.id); });
+      S.confirmReset = false; S.goals = WP.defaultGoals(); DATA.regions.forEach(function (r) { S.prios[r.id] = WP.defaultPriorities(r.id); S.dprios[r.id] = WP.defaultDukaPriorities(r.id); });
       S.wkPrios = {}; S.wkDprios = {}; S.wkPub = {}; S.acc = {}; S.plans = {}; S.musts = {}; S.wkMusts = {}; S.mustSt = {}; S.edit = false; toast('Cleared. Everyone now sees the sample data.'); return render();
     }
     if (act === 'pickWeek') { leaveEdit(); S.wk = +b.dataset.wk; S.tab = 'priorities'; return render(); }
@@ -2581,6 +2777,8 @@
   }
 
   function onInput(e) {
+    if (e.target.dataset.gf === 'title') { var gi = S.goals.list[+e.target.dataset.gi]; if (gi) gi.title = e.target.value; return; }
+    if (e.target.dataset.gf) return;
     var hw = e.target.dataset.how || e.target.dataset.mhow;
     if (hw && e.target.dataset.hf) { var hp2 = hw.split('|'), hlist = (e.target.dataset.how ? prios() : mustsWk())[+hp2[0]]; if (hlist && hlist.how && hlist.how[+hp2[1]]) hlist.how[+hp2[1]][e.target.dataset.hf] = e.target.value; return; }
     if (e.target.dataset.mf === 'title' || e.target.dataset.mf === 'text') { var mi = mustsWk()[+e.target.dataset.mi]; if (mi) mi[e.target.dataset.mf] = e.target.value; return; }
@@ -2602,6 +2800,17 @@
   }
   function onChange(e) {
     var t = e.target;
+    if (t.id === 'goalPer') { S.goals.period = t.value; return render(); }
+    if (t.dataset.gf && t.dataset.gf !== 'title') {
+      var g = S.goals.list[+t.dataset.gi]; if (!g) return;
+      var gf = t.dataset.gf;
+      if (gf === 'pillar') g.pillar = t.value;
+      else if (gf === 'metric') { g.metric = t.value; g.pillar = WP.pillarOf(t.value); g.title = M[t.value].label; g.mode = 'num'; g.target = goalDefault(t.value); }
+      else if (gf === 'mode') { g.mode = t.value; g.target = t.value === 'pct' ? 90 : goalDefault(g.metric); }
+      else if (gf === 'target') g.target = Math.max(0, Number(t.value) || 0);
+      else if (gf === 'weight') g.weight = Math.max(0, Math.min(100, Math.round(Number(t.value) || 0)));
+      return render();
+    }
     if (t.id === 'sumP') { S.sumP = t.value; return render(); }
     if (t.id === 'sumNote') { S.sumNote = t.value; return render(); }
     if (t.dataset.mday) {
@@ -2653,6 +2862,7 @@
       S.zone = null; S.ta = null; S.tab = 'home'; return render();
     }
     if (t.id === 'whoSel') {
+      if (S.role === 'dir') return;
       leaveEdit(); var wu = DATA.byId[t.value]; S.region = wu.areas ? wu.id : wu.regionId; S.at = null; S.zone = null; S.ta = null; S.prio = null; S.accEdit = null; S.tu = null; S.rvArea = null; S.rvZone = null;
       if (S.role === 'ac') S.sArea = wu.id; else if (S.role === 'zs') S.sZone = wu.id; else if (S.role === 'ta') S.sTa = wu.id; else if (S.role === 'da') S.sDa = wu.id;
       return render();

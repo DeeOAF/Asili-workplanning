@@ -1001,10 +1001,80 @@
     return { pillars: pillars, weeks: weeks, lifts: lifts, avg: mean(scores), trend: trend, hitRate: tot ? totHits / tot : 0, lift: ls.length ? mean(ls.map(function (x) { return x.lift; })) : null };
   }
 
+  /* ---------- the Director's goals for a half or a year ----------
+     A goal is a measure, a target for the whole country, a period and a weight. Each region's share comes from
+     the data: a % reads the region's own data set (season targets, amount due); a number is split by each region's
+     share of that data set; a measure with no data set behind it gives every region the same share. Progress is
+     what the region's people have delivered in the period, against a straight pace line to the end of the period. */
+  var PERIODS = {
+    H2: { label: 'H2 2026', long: 'July to December 2026', end: '31 Dec 2026', weeks: 26, before: 19 },
+    Y:  { label: '2026', long: 'January to December 2026', end: '31 Dec 2026', weeks: 52, before: 45 }
+  };
+  var GOAL_OF = { season: 1, due: 1, gls: 1, dukas: 1 }; // data sets a goal can be split by (the contact rule is weekly only)
+  function goalBaseOf(o, m) {
+    var of = METRICS[m].of;
+    if (!GOAL_OF[of]) return null;
+    if (of === 'season') return o.season[m] || 0;
+    if (of === 'due') return o.due || 0;
+    if (of === 'gls') return (o.groups || []).length;
+    if (of === 'dukas') return (o.dukas || []).length;
+    return null;
+  }
+  function goalMode(g) { return g.mode === 'pct' && (METRICS[g.metric].of === 'season' || METRICS[g.metric].of === 'due') ? 'pct' : 'num'; }
+  function defaultGoals() {
+    return { period: 'H2', list: [
+      { id: 'g1', metric: 'clients', pillar: 'enrolment', title: 'Enrol 500,000 clients', mode: 'num', target: 500000, weight: 35 },
+      { id: 'g2', metric: 'repaid', pillar: 'repayment', title: 'Collect 90% of what is due', mode: 'pct', target: 90, weight: 35 },
+      { id: 'g3', metric: 'hvc', pillar: 'hvc', title: 'HVC client visits', mode: 'num', target: 480000, weight: 15 },
+      { id: 'g4', metric: 'dsales', pillar: 'duka', title: 'Duka cash sales', mode: 'num', target: 2300000000, weight: 15 }
+    ] };
+  }
+  function peopleOf(units, m) { // the people who carry a measure in a set of regions, areas or zones
+    var out = [];
+    units.forEach(function (u) {
+      var zs = u.areas ? [].concat.apply([], u.areas.map(function (a) { return a.zones; })) : u.zones ? u.zones : [u];
+      zs.forEach(function (z) { (ownedByDA(m) ? z.das || [] : z.tas).forEach(function (o) { out.push(o); }); });
+    });
+    return out;
+  }
+  /* what one person has delivered in the period: a % of a data set reads their standing on it (before the week plus
+     the week so far); a number adds the weeks before (made up from their usual pace) to the week so far */
+  function periodDone(o, g, per, d) {
+    var m = g.metric, wk = weekGain(o, m, d);
+    if (goalMode(g) === 'pct') return (o.A0[m] || 0) + wk;
+    var perf = Math.max(0.6, Math.min(1.4, 1 + 0.10 * gauss('gr|' + o.regionId + '|' + m) + 0.05 * gauss('gz|' + o.zoneId + '|' + m) + 0.08 * gauss('gt|' + o.id + '|' + m)));
+    return typicalWeek(o, m) * per.before * perf + wk;
+  }
+  /* one goal for one unit (region, area or zone) among all units of the country (the list of regions) */
+  function goalUnit(g, unit, country, per, d) {
+    var m = g.metric, mine = peopleOf([unit], m), all = peopleOf(country, m), md = goalMode(g);
+    var base = function (l) { var b = 0, any = false; l.forEach(function (o) { var x = goalBaseOf(o, m); if (x != null) { b += x; any = true; } }); return any ? b : null; };
+    var bMine = base(mine), bAll = base(all), target, how;
+    if (md === 'pct') { target = g.target / 100 * (bMine || 0); how = 'pct'; }
+    else if (bAll) { target = g.target * (bMine || 0) / bAll; how = 'share'; }
+    else {
+      // no data set: the same for every region, then the same for every area in a region, and so on
+      var share = unit.country ? country.length : 1;
+      if (!unit.areas) { var rg = country.filter(function (r) { return r.id === unit.regionId; })[0]; share /= rg.areas.length; if (unit.tas) { var ar = rg.areas.filter(function (a) { return a.id === unit.areaId; })[0]; share /= ar.zones.length; } }
+      target = g.target / country.length * share; how = 'same';
+    }
+    var done = sum(mine, function (o) { return periodDone(o, g, per, d); });
+    var elapsed = (per.before + (d < 0 ? 0 : dayShare(d))) / per.weeks;
+    var expected = target * elapsed, weeksLeft = Math.max(0, per.weeks - per.before - (d < 0 ? 0 : dayShare(d)));
+    return { gid: g.id, target: target, done: done, expected: expected, base: bMine, how: how, elapsed: elapsed, weeksLeft: weeksLeft,
+      prog: expected > 0 ? Math.min(1, done / expected) : 1, ratio: expected > 0 ? done / expected : 1, perWeek: weeksLeft > 0 ? Math.max(0, target - done) / weeksLeft : 0, n: mine.length };
+  }
+  function goalScore(goals, unit, country, d) {
+    var per = PERIODS[goals.period] || PERIODS.H2, items = goals.list.map(function (g) { return goalUnit(g, unit, country, per, d); });
+    var ws = sum(goals.list, function (g) { return g.weight; }) || 1;
+    return { items: items, score: sum(goals.list, function (g, i) { return g.weight * items[i].prog; }) / ws * 100 };
+  }
+
+
   root.WP = {
     DAYS: DAYS, DAY_DATES: DAY_DATES, DAY_CAP: DAY_CAP, WEEK_HOURS: WEEK_HOURS, METRICS: METRICS, PILLARS: PILLARS, pillarOf: pillarOf, pillarOfP: pillarOfP, blockText: blockText, ownedByDA: ownedByDA, defaultDukaPriorities: defaultDukaPriorities, daRowsFor: daRowsFor, KIND_LABEL: KIND_LABEL, defaultMusts: defaultMusts, BASES: BASES, modeOf: modeOf, kindOf: kindOf,
     REGION_DEFS: REGION_DEFS, generateData: generateData, defaultPriorities: defaultPriorities,
     calcTA: calcTA, computeRegion: computeRegion, aggregate: aggregate, focusOf: focusOf, reviewUnit: reviewUnit, history: history, histUnit: histUnit, weekCheck: weekCheck, normCheck: normCheck,
-    allocateZone: allocateZone, planTA: planTA, TRAVEL_H: TRAVEL_H, paceAt: paceAt, sum: sum
+    allocateZone: allocateZone, planTA: planTA, PERIODS: PERIODS, defaultGoals: defaultGoals, goalUnit: goalUnit, goalScore: goalScore, goalMode: goalMode, goalBaseOf: goalBaseOf, GOAL_OF: GOAL_OF, TRAVEL_H: TRAVEL_H, paceAt: paceAt, sum: sum
   };
 })(typeof window !== 'undefined' ? window : globalThis);
