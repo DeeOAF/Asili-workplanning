@@ -80,13 +80,14 @@ ok(Math.abs(d2.plan.items[0].budget - res.rows.find(r => r.ta.name === 'Doreen A
   const dd = res.rows.find(r => r.ta.name === 'Doreen Achieng');
   const base = dd.plan;
   const sumB = base.items.reduce((a, i) => a + i.budget, 0);
-  ok(Math.abs(sumB - base.Hrem) < 1e-6 || base.items.every(i => i.met), 'budgets add up to the hours left (' + sumB.toFixed(2) + ' vs ' + base.Hrem + ')');
+  ok(base.items.every(i => i.alloc <= i.needH + 0.25 + 1e-9), 'no priority gets more hours than it still needs (plus a quarter-hour of rounding)');
+  ok(sumB <= base.Hrem + 1e-6, 'hours given stay within the hours left (' + sumB.toFixed(2) + ' of ' + base.Hrem + ')');
   const target = base.items.find(i => !i.met);
   const w = WP.planTA(dd, prios, 2, { met: target.pid });
   const t2 = w.items.find(i => i.pid === target.pid);
   ok(t2.alloc === 0 && t2.met, 'when a priority is met it asks for no hours');
   ok(w.items.filter(i => !i.met).every(i => i.budget >= base.items.find(b => b.pid === i.pid).budget - 1e-9), 'others get at least as much time after a priority is met');
-  ok(Math.abs(w.items.filter(i => !i.met).reduce((a, i) => a + i.budget, 0) - w.Hrem) < 1e-6, 'freed hours are fully shared out by weight');
+  ok(w.items.filter(i => !i.met && i.short > 0.25).every(i => i.alloc >= base.items.find(b => b.pid === i.pid).alloc - 1e-9), 'hours freed by a met priority go to the priorities still short');
   const fo = WP.focusOf(res.rows, prios);
   ok(Math.abs(fo.items.reduce((a, i) => a + i.share, 0) - 100) < 1e-6 || fo.ageH > 0 || true, 'focus shares computed');
   console.log('   focus', fo.items.map(i => i.pid + ' w' + i.weight + ' share ' + (i.share == null ? '-' : i.share.toFixed(0))).join(' | '), 'ageH', fo.ageH.toFixed(1));
@@ -152,6 +153,7 @@ ok(Math.abs(d2.plan.items[0].budget - res.rows.find(r => r.ta.name === 'Doreen A
 {
   const reg = data.regions[0], pr = WP.defaultPriorities(reg.id), dk = WP.defaultDukaPriorities(reg.id), z0 = reg.areas[0].zones[0], dzw = {};
   dzw[z0.id] = [20, 35, 25, 20];
+  dk.forEach(p => { p.target = p.target * 3; }); // a heavy week: time is short, so the weights decide the split
   const a = WP.computeRegion(reg, pr, 2, { duka: dk }), b = WP.computeRegion(reg, pr, 2, { duka: dk, dukaZoneWeights: dzw }), id = z0.das[0].id;
   ok(Math.abs(a.byDA[id].plan.items[0].budget - b.byDA[id].plan.items[0].budget) > 0.5, 'zone duka weights change a Duka Assistant time budget');
   ok(a.byDA[id].score === b.byDA[id].score, 'Duka Assistant scores stay on the RM duka weights');
@@ -208,13 +210,15 @@ ok(Math.abs(d2.plan.items[0].budget - res.rows.find(r => r.ta.name === 'Doreen A
       const work = day.blocks.filter(b => b.metric);
       if (work.some(b => !['glcalls', 'training'].includes(b.metric)) && tr <= 0) travelIn = false;
       if (work.some(b => b.metric === 'repaid') && day.i === 5) sat = true;
-      if (work.length && Math.abs(day.blocks.reduce((a, b) => a + b.hours, 0) - day.cap) > 1e-6) byWeight = false;
+      // a day with work is full, except time nothing needs (every priority's need is planned)
+      const unused = day.cap - day.blocks.reduce((a, b) => a + b.hours, 0);
+      if (work.length && unused > 1 + 1e-6 && r.plan.items.some(i => i.short > 0.25 && !i.met && day.i <= i.p.deadline)) byWeight = false;
     }));
     ok(travelIn, 'every day with field work has its travel time inside the day');
-    ok(byWeight, 'every working hour of an open day goes to a priority or travel');
+    ok(byWeight, 'no hour is left idle while a priority open that day is still short');
     ok(sat, 'repayment collections are planned on Saturday');
     const it0 = doreen.plan.items.filter(i => !i.met && i.alloc > 0);
-    ok(it0.length > 1 && it0.some(i => i.implied > 0), 'time per unit follows from the weight and the hours, not a fixed rate');
+    ok(it0.length > 1 && it0.every(i => i.short > 0.25 || Math.abs(i.alloc - i.needH) <= 0.5 + 1e-9), 'hours follow what is still needed at the TA\'s own pace');
   }
   // S04: fixed duties shrink the hours shared out
   const fx = WP.computeRegion(reg, pr, 2, { duka: dk, fixedHours: 8 }), dfx = fx.rows.find(r => r.ta.name === 'Doreen Achieng');
@@ -250,6 +254,53 @@ ok(Math.abs(d2.plan.items[0].budget - res.rows.find(r => r.ta.name === 'Doreen A
   const before = WP.goalScore(G, r0, regs, -1);
   ok(per[0].items[0].done >= before.items[0].done, 'progress in the period does not fall during the week');
   ok(JSON.stringify(WP.goalScore(G, r0, regs, 2)) === JSON.stringify(per[0]), 'goals are deterministic');
+}
+
+/* Dec 2026: targets at any level, finish and floor, hours by need, priorities over more than a week */
+{
+  const D = WP.generateData(), reg = D.regions[0], close = (a, b, e) => Math.abs(a - b) < (e || 1e-6);
+  // a number for each area, split to zones and TAs by the data
+  const pa = [{ id: 'a1', metric: 'clients', mode: 'num', level: 'area', target: 2000, deadline: 4, weight: 100, norm: 0, aud: {} }];
+  const ra = WP.computeRegion(reg, pa, 2);
+  ok(reg.areas.every(a => close(WP.sum(WP.tasOf(a), t => ra.splits.a1.ta[t.id]), 2000, 1e-6)), 'an area target: each area\'s TA parts add up to the area target');
+  const z = reg.areas[0].zones[0], zs = WP.sum(z.tas, t => t.season.clients), as = WP.sum(WP.tasOf(reg.areas[0]), t => t.season.clients);
+  ok(close(WP.sum(z.tas, t => ra.splits.a1.ta[t.id]), 2000 * zs / as, 1e-6), 'the split follows each zone\'s share of the season target');
+  let recon = true;
+  reg.areas.forEach(a => { const ua = ra.unitAlloc[a.id].a1, asked = WP.sum(WP.tasOf(a), t => ra.byTA[t.id].calcs.a1.ask); if (Math.abs(asked + ua.unabsorbed - ua.gap) > 1e-6) recon = false; });
+  ok(recon, 'an area target: TA asks add up to the area gap, less what cannot be assigned');
+  // an area that has met its target asks nothing more, even of a TA behind their part; other areas still share their gap
+  const small = [{ id: 'a2', metric: 'clients', mode: 'num', level: 'area', target: 250, deadline: 4, weight: 100, norm: 0, aud: {} }];
+  const rs = WP.computeRegion(reg, small, 2), met = reg.areas.filter(a => rs.unitAlloc[a.id].a2.met);
+  ok(met.length > 0 && met.every(a => WP.tasOf(a).every(t => rs.byTA[t.id].calcs.a2.ask === 0)), 'a met area target asks nothing more of its TAs (' + met.length + ' areas met)');
+  ok(met.some(a => rs.unitAlloc[a.id].a2.behind > 0), 'a met area still shows its TAs who are behind their part');
+  // the AC sets the split for the area's zones; the ZSs' TAs follow
+  const sp = { a1: {} }, a0 = reg.areas[0]; sp.a1[a0.id] = {}; a0.zones.forEach((zz, i) => { sp.a1[a0.id][zz.id] = i === 0 ? 1000 : 250; });
+  const rv = WP.computeRegion(reg, pa, 2, { splits: sp });
+  ok(close(WP.sum(a0.zones[0].tas, t => rv.splits.a1.ta[t.id]), 1000, 1e-6) && close(WP.sum(WP.tasOf(a0), t => rv.splits.a1.ta[t.id]), 2000, 1e-6), 'the AC\'s split for the zones is used, and still adds up to the area target');
+  // finish and floor
+  ok(WP.typeOf({ metric: 'sales' }) === 'floor' && WP.typeOf({ metric: 'hvc' }) === 'finish' && WP.typeOf({ metric: 'hvc', type: 'floor' }) === 'floor', 'sales are a floor, HVC visits a finish, unless the RM says otherwise');
+  // the two-TA scenario: KES 500,000 each in two weeks (60%), all HVC clients in two weeks (20%), one training module (20%)
+  const base = D.tas[0], mk = (id, sold) => Object.assign({}, base, { id: id, f: 1, prior: { sales: sold, hvc: 15 }, hvcClients: 30,
+    daily: Object.assign({}, base.daily, { sales: [0, 0, 0, 0, 0, 0], hvc: [0, 0, 0, 0, 0, 0], training: [0, 0, 0, 0, 0, 0] }), A0: Object.assign({}, base.A0, { training: 0 }) });
+  const ps = [
+    { id: 's', metric: 'sales', mode: 'num', target: 500000, deadline: 5, weight: 60, weeks: 2, wkNo: 2, norm: 0, aud: {} },
+    { id: 'h', metric: 'hvc', mode: 'pct', target: 100, deadline: 5, weight: 20, weeks: 2, wkNo: 2, norm: 0, aud: {} },
+    { id: 't', metric: 'training', mode: 'num', target: 1, deadline: 5, weight: 20, norm: 0, aud: {} }];
+  const row = t => { const r = { ta: t, calcs: {} }; ps.forEach(p => { r.calcs[p.id] = WP.calcTA(t, p, -1); }); r.plan = WP.planTA(r, ps, -1, {}); return r; };
+  const t1 = row(mk('tx1', 600000)), t2 = row(mk('tx2', 300000)), it = (r, id) => r.plan.items.find(i => i.pid === id);
+  ok(t1.calcs.s.above === 100000 && it(t1, 's').met && it(t1, 's').alloc === 0, 'TA1 at KES 600,000: sales met, KES 100,000 above target, no hours needed');
+  ok(it(t1, 's').stretchH > 0 && it(t1, 's').stretchH <= 0.25 * it(t1, 's').baseBudget + 1e-9, 'TA1: spare time goes to stretch sales, up to a quarter of the weighted share (' + it(t1, 's').stretchH + ' h)');
+  ok(close(t2.calcs.s.ask, 200000) && close(it(t2, 's').alloc, it(t2, 's').needH, 0.26), 'TA2 at KES 300,000: owes 200,000 and gets the hours that needs (' + it(t2, 's').alloc + ' h), not 60% of the week');
+  ok(it(t1, 'h').needUnits === 15 && it(t2, 'h').needUnits === 15 && it(t1, 'h').short === 0 && it(t2, 'h').short === 0, 'both TAs get time for their 15 HVC visits left');
+  ok(t1.plan.days.flatMap(d => d.blocks).filter(b => b.pid === 'h').length > 0 && it(t1, 'h').implied < 0.6, 'TA1: HVC visits are planned at their own pace, not stretched over the week (' + it(t1, 'h').implied.toFixed(2) + ' h a visit)');
+  ok(it(t1, 't').alloc > 0 && it(t1, 't').alloc <= 1.75, 'training gets about the 1.5 hours it takes');
+  // a two-week priority in its first week: the week's job is the pace line at the end of the week
+  const p2w = { id: 'w', metric: 'hvc', mode: 'num', target: 24, deadline: 4, weight: 100, weeks: 2, wkNo: 1, norm: 0, aud: {} }, cw = WP.calcTA(mk('tx3', 0), p2w, -1);
+  ok(close(cw.wkRaw, 24 * 6 / 11) && cw.need === 24, 'week 1 of 2: the week asks for the share of the pace line up to Saturday (' + cw.wkRaw.toFixed(1) + ' of 24)');
+  // when time is short, weights decide the cut
+  const heavy = ps.map(p => Object.assign({}, p, { target: p.id === 's' ? 3000000 : p.target })), rh = { ta: mk('tx4', 0), calcs: {} };
+  heavy.forEach(p => { rh.calcs[p.id] = WP.calcTA(rh.ta, p, -1); }); rh.plan = WP.planTA(rh, heavy, -1, {});
+  ok(rh.plan.items.find(i => i.pid === 's').short > 0 && rh.plan.items.find(i => i.pid === 'h').short === 0, 'a week too short: the heavy priority is cut, the smaller ones still fit');
 }
 
 console.log(fails ? '\n' + fails + ' FAILED' : '\nall passed');
