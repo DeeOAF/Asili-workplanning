@@ -1114,3 +1114,11 @@ body::before { background: var(--bg); }
 .vrow .cr-n small + small { display: block; }
 .btn.vbtn { display: inline-flex; align-items: center; gap: 6px; }
 .btn.vbtn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.vcfg table select { min-height: 36px; }
+.vq-ed td { background: #fafbf8; }
+.vq-list { margin: 0; padding-left: 22px; display: grid; gap: 8px; }
+.vq-list li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.vq-list input[type=text] { min-height: 36px; min-width: 14em; flex: 1 1 14em; }
+.vq-list .vq-opts { flex-basis: 100%; }
+.vcfg summary .sub { margin-left: 8px; }
+.pe-s select[data-f="visit"], .pe-s select[data-mf="visit"] { max-width: 100%; min-width: 0; }

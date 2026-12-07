@@ -4,7 +4,7 @@
   var DATA = WP.generateData();
   var sum = WP.sum;
 
-  var S = { role: 'rm', sArea: null, sZone: null, sTa: null, sDa: null, at: null, showWk: false, tab: 'home', region: 'mkc', day: 2, prio: null, zone: null, ta: null, open: {}, prios: {}, uid: 10, wk: 1, acc: {}, accRole: 'zs', accArea: null, accEdit: null, accErr: {}, tu: null, tlevel: 'area', rvArea: null, rvZone: null, wkPrios: {}, wkDprios: {}, wkPub: {}, wkPubSnap: {}, wkExc: {}, fixedHrs: {}, moveMin: {}, support: {}, done: {}, acts: {}, closed: {}, musts: {}, wkMusts: {}, mustSt: {}, splits: {}, splitBy: {}, visits: {}, vDraft: {}, vGps: {}, vForm: null, sumP: null, sumNote: '', toast: null, plans: {}, edit: false, editTa: null, whatif: null, level: 'region', err: {} };
+  var S = { role: 'rm', sArea: null, sZone: null, sTa: null, sDa: null, at: null, showWk: false, tab: 'home', region: 'mkc', day: 2, prio: null, zone: null, ta: null, open: {}, prios: {}, uid: 10, wk: 1, acc: {}, accRole: 'zs', accArea: null, accEdit: null, accErr: {}, tu: null, tlevel: 'area', rvArea: null, rvZone: null, wkPrios: {}, wkDprios: {}, wkPub: {}, wkPubSnap: {}, wkExc: {}, fixedHrs: {}, moveMin: {}, support: {}, done: {}, acts: {}, closed: {}, musts: {}, wkMusts: {}, mustSt: {}, splits: {}, splitBy: {}, visits: {}, vcfg: {}, vqEdit: null, vDraft: {}, vGps: {}, vForm: null, sumP: null, sumNote: '', toast: null, plans: {}, edit: false, editTa: null, whatif: null, level: 'region', err: {} };
   S.dprios = {};
   S.goals = WP.defaultGoals();
   DATA.regions.forEach(function (r) { S.prios[r.id] = WP.defaultPriorities(r.id); S.dprios[r.id] = WP.defaultDukaPriorities(r.id); });
@@ -421,6 +421,11 @@
       [0, 1, 2, 3, 4, 5, 6, 8, 10].forEach(function (v) { h += '<option value="' + v + '"' + (v === (p.norm || 0) ? ' selected' : '') + '>' + (v ? 'At least ' + v + ' ' + (v === 1 ? one : many) + ' a day' : 'None') + '</option>'; });
       h += '</select>' + (p.norm ? '<span class="pe-hint">Each TA’s plan puts at least this many on every day until the target is met.</span>' : '') + '</div></div>';
     }
+    if (VISIT_Q[p.metric]) {
+      var rc = vcfg()[p.metric].mode;
+      h += '<div class="pe-line"><span class="pe-k">Visit report</span><div class="pe-s"><select id="vr' + i + '" data-f="visit" data-i="' + i + '" aria-label="Visit report">' +
+        [['', 'Region setting: ' + MODE_WORD[rc].toLowerCase()], ['required', 'Required here'], ['optional', 'Optional here'], ['off', 'Not needed here']].map(function (o) { return '<option value="' + o[0] + '"' + ((p.visit || '') === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></div></div>';
+    }
     h += '<div class="readas" id="ra' + i + '">' + esc(plainRead(p)) + '</div>' +
       '<details class="pe-more"' + (S.openMore === 'data-how|' + i ? ' open' : '') + '><summary>Note to staff, how-to lines' + (n > 1 ? ', remove' : '') + '</summary>' +
       '<label class="field"><span>Note to staff</span><textarea rows="2" id="x' + i + '" data-f="text" data-i="' + i + '" aria-describedby="xh' + i + '">' + esc(p.text) + '</textarea><small class="hint" id="xh' + i + '">Staff read this word for word. The engine doesn’t read it.</small></label>' +
@@ -499,7 +504,7 @@
     var banner = S.wk === 1 ? '' : S.wk === 0 ? '<div class="banner active" style="margin-top:12px"><div class="bhead"><span class="chip c-done">Closed</span><span class="sub">Published and closed. Read only.</span></div></div>' :
       '<div id="pubBanner">' + pubBannerHTML() + '</div>';
     if (S.role !== 'rm') banner = '<div class="banner active" style="margin-top:12px"><div class="bhead"><span class="chip c-on">Set by the RM</span><span class="sub">' + (S.role === 'ta' ? 'Read only for you. Your plan is on My week: mark each task done, or flag it if it cannot be done.' : S.role === 'da' ? 'Read only for you. Your duka plan is on My week.' : 'Read only for you. Accept them or change the time split for your ' + (S.role === 'ac' ? 'area' : 'zone') + ' above.') + '</span></div>' + (S.role === 'ta' || S.role === 'da' ? '<div class="bact"><button class="btn small solid" data-tab="home">My week</button></div>' : '') + '</div>';
-    var h = '<div class="top-row"><h2 style="font-size:20px">Priorities set by ' + esc(reg.rm) + ' for the week of ' + WEEKS[S.wk][0] + ' 2026</h2>' + banner + fixedHrsHTML() +
+    var h = '<div class="top-row"><h2 style="font-size:20px">Priorities set by ' + esc(reg.rm) + ' for the week of ' + WEEKS[S.wk][0] + ' 2026</h2>' + banner + fixedHrsHTML() + visitCfgHTML() +
       '<p class="sub" style="margin-top:4px">' + (S.role === 'rm' ? 'Each priority is one sentence: what to count, how much, and by when. Its weight sets its share of the score and of each TA\u2019s hours.' : 'These are the priorities your RM published. Each has a pillar, a target, a deadline and a weight. The right-hand column says what is asked of each level.') + '</p></div>' +
       '<fieldset' + (ro ? ' disabled' : '') + ' style="border:0;padding:0;margin:0;min-width:0"><div class="split sec"><div style="display:flex;flex-direction:column;gap:14px" id="editors">';
     l.forEach(function (p, i) { h += editorCard(p, i, l.length); });
@@ -1680,7 +1685,7 @@
   }
   function openSupportFor(key) { var o = null; Object.keys(S.support).forEach(function (id) { var x = S.support[id]; if (x.task === key) o = x; }); return o; }
   function taskCard(person, di, b, n, mine) {
-    var key = taskKey(person.id, di, b, n), done = !!S.done[key], sup = openSupportFor(key), formOpen = S.supForm === key, vk = b.pid !== 'must' && visitKind(b), rep = S.visits[key];
+    var key = taskKey(person.id, di, b, n), done = !!S.done[key], sup = openSupportFor(key), formOpen = S.supForm === key, vm = visitMode(person, b), vk = vm.mode !== 'off', rep = S.visits[key];
     var st = done ? ['Done', 'c-done'] : sup && sup.status === 'open' ? ['Flagged', 'c-behind'] : sup ? ['Flag resolved', 'c-on'] : ['To do', 'c-none'];
     var p = b.pid !== 'ageing' && b.pid !== 'travel' && b.pid !== 'must' ? pById(b.pid, setOf(person.id)) : null;
     var mm = b.pid === 'must' ? musts().filter(function (x) { return x.id === b.mid; })[0] : null, leadMarks = mm && mm.lead !== 'TA';
@@ -1694,7 +1699,7 @@
     if (rep) h += '<p class="note vdone" style="margin-top:8px"><b>Visit reported ' + rep.hour + ':' + (rep.min < 10 ? '0' : '') + rep.min + '.</b> ' + esc(gpsText(rep.gps)) + (ansText(rep.kind, rep.ans) ? ' · ' + esc(ansText(rep.kind, rep.ans)) : '') + '</p>';
     if (mine) {
       h += (mm ? '<p class="sub" style="margin-top:6px">' + (leadMarks ? 'Led by ' + esc(b.lead) + ', who marks it done. Flag it if it did not happen.' : 'You lead this one.') + '</p>' : '') + (p ? howHTML(p.how) : mm ? howHTML(mm.how) : '') +
-        '<div class="task-a">' + (leadMarks ? '' : mm ? (done ? '' : '<button class="btn solid small" data-act="mustDone" data-mk="' + esc(mustKey(mm, mu)) + '">Mark done</button>') : done ? '<button class="btn small" data-act="taskUndo" data-k="' + esc(key) + '">Undo done</button>' : vk ? (S.vForm === key ? '' : '<button class="btn solid small vbtn" data-act="vOpen" data-k="' + esc(key) + '">' + uic('pin') + 'Report visit</button>') : '<button class="btn solid small" data-act="taskDone" data-k="' + esc(key) + '">Mark done</button>') +
+        '<div class="task-a">' + (leadMarks ? '' : mm && !(vk && vm.mode === 'required') ? (done ? '' : '<button class="btn solid small" data-act="mustDone" data-mk="' + esc(mustKey(mm, mu)) + '">Mark done</button>' + (vk && S.vForm !== key ? '<button class="btn small vbtn" data-act="vOpen" data-k="' + esc(key) + '">' + uic('pin') + 'Add visit report</button>' : '')) : mm && done ? '' : done ? '<button class="btn small" data-act="taskUndo" data-k="' + esc(key) + '">Undo done</button>' : vk && vm.mode === 'required' ? (S.vForm === key ? '' : '<button class="btn solid small vbtn" data-act="vOpen" data-k="' + esc(key) + '">' + uic('pin') + 'Report visit</button>') : '<button class="btn solid small" data-act="taskDone" data-k="' + esc(key) + '">Mark done</button>' + (vk && S.vForm !== key ? '<button class="btn small vbtn" data-act="vOpen" data-k="' + esc(key) + '">' + uic('pin') + 'Add visit report</button>' : '')) +
         (!sup || sup.status !== 'open' ? '<button class="btn small" data-act="supOpen" data-k="' + esc(key) + '">Flag it</button>' : '') +
         (p && WP.pillarOfP(p) === 'enrolment' ? farmLinkCtx('Farm Planner for this visit', person, b) : '') +
         (VISIT_METRICS.indexOf(b.metric) >= 0 || b.pid === 'ageing' ? (WORKFLOWS.transport ? '<a class="btn small" target="_blank" rel="noopener" href="' + WORKFLOWS.transport + '">Transport</a>' : '') : '') + '</div>';
@@ -1718,7 +1723,7 @@
       '<ol class="tasks">' + blocks.map(function (b, n) { return taskCard(person, dd.i, b, n, mine); }).join('') + '</ol>';
     var un = (comp(S.region).byTA[person.id] || comp(S.region).byDA[person.id]).plan.unscheduled || [];
     if (un.length) h += '<div class="note warn" style="margin-top:10px"><b>Does not fit before its deadline:</b> ' + un.map(function (it) { return amt(it.p.metric, it.unscheduled) + ' of ' + esc(it.p.title) + ' (due ' + DAYS_LONG[it.p.deadline] + ')'; }).join('; ') + '. ' + (mine ? 'Raise it with your ZS today.' : 'Their ZS should decide how to recover it.') + '</div>';
-    if (mine && blocks.some(function (b) { return b.pid !== 'must' && visitKind(b); })) h += '<p class="sub" style="margin-top:8px">Field tasks are closed with a visit report: capture GPS at the place and answer a few questions. Calls and training keep Mark done.' + (WORKFLOWS.transport ? '' : ' A transport button appears once its address is confirmed.') + '</p>';
+    if (mine && blocks.some(function (b) { return visitMode(person, b).mode === 'required'; })) h += '<p class="sub" style="margin-top:8px">Tasks with Report visit are closed with a visit report: capture GPS at the place and answer a few questions. The others keep Mark done.' + (WORKFLOWS.transport ? '' : ' A transport button appears once its address is confirmed.') + '</p>';
     return h + '</section>';
   }
   /* ---------- Field visit reports ----------
@@ -1739,26 +1744,47 @@
     ageing: [['mem', 'Members present', 'num'], ['gl', 'Met the group leader?', 'yn'], ['issue', 'Issue raised by the group', 'text']],
     duka: [['n', 'Dukas visited', 'num'], ['price', 'Prices displayed?', 'yn'], ['stock', 'Stock matches the records?', 'yn']]
   };
+  VISIT_Q.must = [['n', 'People present', 'num'], ['held', 'Held as planned?', 'yn'], ['out', 'Outcome', 'text']];
+  /* configuration: per region and visit kind, whether a report is required, optional or off, whether GPS is
+     required, optional or not asked, and the questions (label, type, required). A priority or a must-do can
+     override the region's report setting. */
+  var VKIND_LABEL = { ageing: 'Check-ins (groups not visited lately)', must: 'Must-dos led by a TA' };
+  var VKINDS = ['clients', 'groups', 'scoped', 'sales', 'repaid', 'hvc', 'trees', 'aggr', 'contact', 'ageing', 'duka', 'must'];
+  function vkLabel(k) { return VKIND_LABEL[k] || M[k].label; }
+  function defaultVcfg() {
+    var o = {}; VKINDS.forEach(function (k) { o[k] = { mode: k === 'must' ? 'off' : 'required', gps: 'required', qs: VISIT_Q[k].map(function (q, i) { return [q[0], q[1], q[2], i === 0 && q[2] === 'num']; }) }; }); return o;
+  }
+  function vcfg(regId) { regId = regId || S.region; var c = S.vcfg[regId] || (S.vcfg[regId] = defaultVcfg()); VKINDS.forEach(function (k) { if (!c[k]) c[k] = defaultVcfg()[k]; }); return c; }
+  function vqs(kind) { return vcfg()[kind].qs; }
+  var MODE_WORD = { required: 'Required', optional: 'Optional', off: 'Not needed' }, GPS_WORD = { required: 'Required', optional: 'Optional', off: 'Not asked' };
+  /* report setting for one task: the priority's or must-do's own setting, else the region's for that kind */
+  function visitMode(person, b) {
+    var kind = b.pid === 'must' ? 'must' : visitKind(b); if (!kind) return { mode: 'off' };
+    var own = null;
+    if (b.pid === 'must') { var mm = musts().filter(function (x) { return x.id === b.mid; })[0]; if (!mm || mm.lead !== 'TA') return { mode: 'off' }; own = mm.visit || null; }
+    else if (b.pid !== 'ageing') { var pp = pById(b.pid, setOf(person.id)); own = pp && pp.visit || null; }
+    var c = vcfg(person.regionId)[kind]; return { kind: kind, mode: own || c.mode, gps: c.gps, own: !!own };
+  }
   var NOGPS = ['Phone has no GPS', 'Location refused or not offered on this page', 'No signal', 'Not at the place'];
   function visitKind(b) { if (b.pid === 'ageing') return 'ageing'; return VISIT_Q[b.metric] ? b.metric : null; }
-  function gpsText(g) { return g && g.lat != null ? 'GPS ' + g.lat.toFixed(5) + ', ' + g.lon.toFixed(5) + ' · ±' + Math.round(g.acc) + ' m' : 'No GPS' + (g && g.why ? ': ' + g.why : ''); }
+  function gpsText(g) { if (!g) return 'GPS not asked'; return g.lat != null ? 'GPS ' + g.lat.toFixed(5) + ', ' + g.lon.toFixed(5) + ' · ±' + Math.round(g.acc) + ' m' : 'No GPS' + (g && g.why ? ': ' + g.why : ''); }
   function ansText(kind, ans) {
-    return (VISIT_Q[kind] || []).filter(function (q) { return ans[q[0]] != null && ans[q[0]] !== ''; }).map(function (q) { return q[1].replace(/\?$/, '') + ': ' + (q[2] === 'num' && /KES/.test(q[1]) ? 'KES ' + Number(ans[q[0]]).toLocaleString('en-GB') : ans[q[0]]); }).join(' · ');
+    return (vcfg()[kind] ? vqs(kind) : []).filter(function (q) { return ans[q[0]] != null && ans[q[0]] !== ''; }).map(function (q) { return q[1].replace(/\?$/, '') + ': ' + (q[2] === 'num' && /KES/.test(q[1]) ? 'KES ' + Number(ans[q[0]]).toLocaleString('en-GB') : ans[q[0]]); }).join(' · ');
   }
   function visitFormHTML(person, b, key) {
-    var kind = visitKind(b), d = S.vDraft[key] || {}, g = S.vGps[key];
-    var h = '<div class="vform"><p class="vf-h"><b>Visit report</b> · ' + esc(b.where || '') + '</p>' +
-      '<div class="vf-gps"><button class="btn small vbtn" data-act="vGps" data-k="' + esc(key) + '">' + uic('pin') + (g && g.lat != null ? 'Capture again' : 'Capture GPS') + '</button><span id="vGpsOut" class="' + (g && g.lat != null ? 'good' : 'muted') + '">' + (g ? esc(g.lat != null ? gpsText(g) : 'Location not available: ' + g.err) : 'Capture it at the place of the visit.') + '</span></div>';
-    if (g && g.lat == null) h += '<label class="field"><span>Why no GPS?</span><select data-vq="' + esc(key) + '|_nogps">' + NOGPS.map(function (o) { return '<option' + (d._nogps === o ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select></label>';
-    VISIT_Q[kind].forEach(function (q, i) {
+    var vm = visitMode(person, b), kind = vm.kind, d = S.vDraft[key] || {}, g = S.vGps[key];
+    var h = '<div class="vform"><p class="vf-h"><b>Visit report</b> · ' + esc(b.where || '') + (vm.mode === 'optional' ? ' <span class="muted">(optional)</span>' : '') + '</p>' + (vm.gps === 'off' ? '' :
+      '<div class="vf-gps"><button class="btn small vbtn" data-act="vGps" data-k="' + esc(key) + '">' + uic('pin') + (g && g.lat != null ? 'Capture again' : 'Capture GPS') + '</button><span id="vGpsOut" class="' + (g && g.lat != null ? 'good' : 'muted') + '">' + (g ? esc(g.lat != null ? gpsText(g) : 'Location not available: ' + g.err) : vm.gps === 'optional' ? 'Optional for this visit.' : 'Capture it at the place of the visit.') + '</span></div>');
+    if (g && g.lat == null && vm.gps === 'required') h += '<label class="field"><span>Why no GPS?</span><select data-vq="' + esc(key) + '|_nogps">' + NOGPS.map(function (o) { return '<option' + (d._nogps === o ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select></label>';
+    vqs(kind).forEach(function (q) {
       var v = d[q[0]] != null ? d[q[0]] : '', nm = esc(key) + '|' + q[0];
-      h += '<label class="field' + (q[2] === 'text' ? ' grow' : '') + '"><span>' + esc(q[1]) + (i === 0 && q[2] === 'num' ? ' *' : '') + '</span>' +
+      h += '<label class="field' + (q[2] === 'text' ? ' grow' : '') + '"><span>' + esc(q[1]) + (q[3] ? ' *' : '') + '</span>' +
         (q[2] === 'num' ? '<input type="number" min="0" inputmode="numeric" data-vq="' + nm + '" value="' + esc(v) + '">' :
          q[2] === 'text' ? '<input type="text" data-vq="' + nm + '" value="' + esc(v) + '">' :
          '<select data-vq="' + nm + '"><option value="">Choose</option>' + (q[2] === 'yn' ? ['Yes', 'No'] : q[2]).map(function (o) { return '<option' + (v === o ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select>') + '</label>';
     });
     h += '<label class="field grow"><span>Anything else for ' + esc(DATA.byId[person.zoneId].zs) + '</span><input type="text" data-vq="' + esc(key) + '|_note" value="' + esc(d._note || '') + '"></label>' +
-      '<p class="sub vf-priv">Your location is saved with the report, and your ZS, AC and RM can see it.</p>' +
+      (vm.gps === 'off' ? '' : '<p class="sub vf-priv">Your location is saved with the report, and your ZS, AC and RM can see it.</p>') +
       '<div class="task-a"><button class="btn solid small" data-act="vSend" data-k="' + esc(key) + '">Save report and mark done</button><button class="btn small" data-act="vCancel">Cancel</button></div></div>';
     return h;
   }
@@ -1766,16 +1792,18 @@
   var REG_LL = { coast: [-3.6, 39.6], lw: [0.3, 34.6], mkc: [-0.4, 37.3], nyz: [-0.6, 34.6], rift: [0.2, 35.6], uw: [0.8, 34.9] };
   function sampleVisits(ta, today) {
     if (ta.vacant || ta.role === 'DA') return [];
-    var kinds = (S.prios[ta.regionId] || []).map(function (p) { return p.metric; }).filter(function (m) { return VISIT_Q[m]; }), out = [];
-    if (!kinds.length) kinds = ['ageing'];
+    var cf = vcfg(ta.regionId), kinds = (S.prios[ta.regionId] || []).filter(function (p) { return VISIT_Q[p.metric] && (p.visit || cf[p.metric].mode) !== 'off'; }).map(function (p) { return p.metric; }), out = [];
+    if (!kinds.length && cf.ageing.mode !== 'off') kinds = ['ageing'];
+    if (!kinds.length) return out;
     var zr = WP.hashRng('vz|' + ta.zoneId), c = REG_LL[ta.regionId] || [0, 37], zc = [c[0] + (zr() - 0.5) * 0.8, c[1] + (zr() - 0.5) * 0.8];
     for (var di = 0; di < today; di++) {
       var r = WP.hashRng('visit|' + ta.id + '|' + S.wk + '|' + di), n = 1 + Math.floor(r() * 3 * Math.min(1.3, ta.f));
       for (var j = 0; j < n; j++) {
-        var kind = kinds[Math.floor(r() * kinds.length)], g = ta.groups[Math.floor(r() * ta.groups.length)] || { name: ta.village }, hasG = r() < 0.86, ans = {};
-        VISIT_Q[kind].forEach(function (q) { ans[q[0]] = q[2] === 'num' ? (/KES/.test(q[1]) ? Math.round((4000 + r() * 30000) / 500) * 500 : q[0] === 'mem' ? Math.floor(8 + r() * 18) : q[0] === 'n' && kind === 'groups' ? 1 : Math.floor(1 + r() * 7)) : q[2] === 'yn' ? (r() < 0.75 ? 'Yes' : 'No') : q[2] === 'text' ? '' : q[2][Math.floor(r() * q[2].length)]; });
+        var kind = kinds[Math.floor(r() * kinds.length)], g = ta.groups[Math.floor(r() * ta.groups.length)] || { name: ta.village }, gm = cf[kind].gps, hasG = r() < (gm === 'optional' ? 0.62 : 0.86), ans = {};
+        if (cf[kind].mode === 'optional' && r() < 0.45) continue; // optional: not every visit gets a report
+        cf[kind].qs.forEach(function (q) { ans[q[0]] = q[2] === 'num' ? (/KES/.test(q[1]) ? Math.round((4000 + r() * 30000) / 500) * 500 : q[0] === 'mem' ? Math.floor(8 + r() * 18) : q[0] === 'n' && kind === 'groups' ? 1 : Math.floor(1 + r() * 7)) : q[2] === 'yn' ? (r() < 0.75 ? 'Yes' : 'No') : q[2] === 'text' ? '' : q[2][Math.floor(r() * q[2].length)]; });
         out.push({ made: true, personId: ta.id, zoneId: ta.zoneId, day: di, hour: 8 + Math.floor(r() * 8), min: Math.floor(r() * 60), kind: kind, title: kind === 'ageing' ? 'Check-in' : M[kind].label, where: g.name, ans: ans,
-          gps: hasG ? { lat: zc[0] + (r() - 0.5) * 0.08, lon: zc[1] + (r() - 0.5) * 0.08, acc: 5 + r() * 30 } : { why: NOGPS[Math.floor(r() * 3)] } });
+          gps: gm === 'off' ? null : hasG ? { lat: zc[0] + (r() - 0.5) * 0.08, lon: zc[1] + (r() - 0.5) * 0.08, acc: 5 + r() * 30 } : { why: gm === 'optional' ? 'Optional, not taken' : NOGPS[Math.floor(r() * 3)] } });
       }
     }
     return out;
@@ -1787,17 +1815,18 @@
     return out;
   }
   function viewVisits() {
-    var zs = flagZones(), tas = tasIn(zs), vs = visitsFor(tas), withG = vs.filter(function (v) { return v.gps && v.gps.lat != null; }).length;
-    var h = '<p class="sub sec">Every field task is closed with a visit report: a GPS point and a few questions that fit the visit. ' + vs.length.toLocaleString('en-GB') + ' reports this week from ' + tas.length + (tas.length === 1 ? ' TA · ' : ' TAs · ') + (vs.length ? Math.round(100 * withG / vs.length) : 0) + '% with GPS. Reports before today are made up; reports filed in this page are real entries.</p>';
+    var zs = flagZones(), tas = tasIn(zs), vs = visitsFor(tas), asked = vs.filter(function (v) { return v.gps; }), withG = asked.filter(function (v) { return v.gps.lat != null; }).length, cf = vcfg();
+    var h = '<p class="sub sec">Field tasks the RM has set to need a report are closed with one: a GPS point where asked and a few questions that fit the visit. ' + vs.length.toLocaleString('en-GB') + ' reports this week from ' + tas.length + (tas.length === 1 ? ' TA · ' : ' TAs · ') + (asked.length ? Math.round(100 * withG / asked.length) : 0) + '% with GPS where it was asked. Reports before today are made up; reports filed in this page are real entries.</p>' +
+      '<p class="sub">Required for: ' + esc(VKINDS.filter(function (k) { return cf[k].mode === 'required'; }).map(vkLabel).join(', ') || 'nothing') + '. Optional for: ' + esc(VKINDS.filter(function (k) { return cf[k].mode === 'optional'; }).map(vkLabel).join(', ') || 'nothing') + '. ' + (S.role === 'rm' ? 'Change it on Priorities, under Field visit reports.' : 'The RM sets this.') + '</p>';
     var lv = S.role === 'zs' ? 'territory' : S.role === 'ac' ? 'zone' : 'area', units = S.role === 'zs' ? sZone().tas.filter(function (t) { return !t.vacant; }) : S.role === 'ac' ? sArea().zones : region().areas;
-    var rows = units.map(function (u) { var ts = u.role === 'TA' || u.territory ? [u] : tasIn(u.zones || [u]), uv = vs.filter(function (v) { return ts.some(function (t) { return t.id === v.personId; }); }), ug = uv.filter(function (v) { return v.gps && v.gps.lat != null; }).length; return { u: u, n: uv.length, per: ts.length ? uv.length / ts.length : 0, g: uv.length ? ug / uv.length : 0 }; })
+    var rows = units.map(function (u) { var ts = u.role === 'TA' || u.territory ? [u] : tasIn(u.zones || [u]), uv = vs.filter(function (v) { return ts.some(function (t) { return t.id === v.personId; }); }), ua = uv.filter(function (v) { return v.gps; }), ug = ua.filter(function (v) { return v.gps.lat != null; }).length; return { u: u, n: uv.length, per: ts.length ? uv.length / ts.length : 0, g: ua.length ? ug / ua.length : 1 }; })
       .sort(function (a, b) { return a.per - b.per || a.g - b.g; });
     h += '<section class="sec">' + secHead('pin', 'Reports by ' + lv + ', fewest first', 'Reports per TA this week and the share with a GPS point.', rows.length) + '<div class="tblwrap"><table class="tbl"><thead><tr><th>' + lv.charAt(0).toUpperCase() + lv.slice(1) + '</th><th class="num">Reports</th><th class="num">Per TA</th><th class="num">With GPS</th></tr></thead><tbody>' +
       rows.map(function (x) { return '<tr><td>' + esc(x.u.territory ? x.u.territory + ' · ' + x.u.name : x.u.name) + '</td><td class="num">' + x.n + '</td><td class="num">' + x.per.toFixed(1) + '</td><td class="num' + (x.g < 0.8 ? ' bad' : '') + '">' + Math.round(100 * x.g) + '%</td></tr>'; }).join('') + '</tbody></table></div></section>';
     var latest = vs.slice().sort(function (a, b) { return (a.made ? 1 : 0) - (b.made ? 1 : 0) || (b.day - a.day) || ((b.hour * 60 + b.min) - (a.hour * 60 + a.min)); }).slice(0, 25);
     h += '<section class="sec">' + secHead('check', 'Latest reports', 'Newest first.', latest.length) + '<ul class="clist">' + latest.map(function (v) {
       var t = DATA.byId[v.personId];
-      return '<li class="crow static vrow"><span class="cr-n"><b>' + esc(t.territory + ' · ' + t.name) + '</b><small>' + DAYS_LONG[v.day] + ' ' + (v.hour < 10 ? '0' : '') + v.hour + ':' + (v.min < 10 ? '0' : '') + v.min + ' · ' + esc(v.title) + ' · ' + esc(v.where) + (v.made ? ' · made up' : '') + '</small><small>' + esc(ansText(v.kind, v.ans)) + (v.note ? ' · “' + esc(v.note) + '”' : '') + '</small></span><span class="chip ' + (v.gps && v.gps.lat != null ? 'c-on' : 'c-behind') + '">' + esc(v.gps && v.gps.lat != null ? '±' + Math.round(v.gps.acc) + ' m' : 'No GPS') + '</span></li>';
+      return '<li class="crow static vrow"><span class="cr-n"><b>' + esc(t.territory + ' · ' + t.name) + '</b><small>' + DAYS_LONG[v.day] + ' ' + (v.hour < 10 ? '0' : '') + v.hour + ':' + (v.min < 10 ? '0' : '') + v.min + ' · ' + esc(v.title) + ' · ' + esc(v.where) + (v.made ? ' · made up' : '') + '</small><small>' + esc(ansText(v.kind, v.ans)) + (v.note ? ' · “' + esc(v.note) + '”' : '') + '</small></span><span class="chip ' + (!v.gps ? 'c-none' : v.gps.lat != null ? 'c-on' : 'c-behind') + '">' + esc(!v.gps ? 'GPS not asked' : v.gps.lat != null ? '±' + Math.round(v.gps.acc) + ' m' : 'No GPS') + '</span></li>';
     }).join('') + '</ul></section>';
     return h;
   }
@@ -2076,6 +2105,7 @@
         '<span>about</span><input type="number" class="pe-n" min="0.5" max="8" step="0.5" data-mf="hours" data-mi="' + i + '" value="' + m.hours + '" aria-label="Hours each"><span>h each</span></div></div>' +
         '<div class="readas' + (ld.fits ? '' : ' warnbg') + '">' + (ld.fits ? 'Each ' + m.lead + ' leads up to ' + ld.per + ': about ' + fmtH(ld.need) + ' h of the ' + fmtH(ld.avail) + ' h up to ' + DAYS_LONG[m.deadline] + '.' :
           '<b>This does not fit.</b> Each ' + m.lead + ' leads up to ' + ld.per + ': ' + ld.per + ' × ' + fmtH(m.hours) + ' h = ' + fmtH(ld.need) + ' h, against ' + fmtH(ld.avail) + ' h up to ' + DAYS_LONG[m.deadline] + ', with their own work as well. Give it a later deadline, spread it over more than one week, or let ' + (m.lead === 'AC' ? 'the ZS' : 'the TA') + ' lead.') + '</div>' +
+        (m.lead === 'TA' ? '<div class="pe-line"><span class="pe-k">Visit report</span><div class="pe-s"><select data-mf="visit" data-mi="' + i + '" aria-label="Visit report">' + [['', 'Region setting: ' + MODE_WORD[vcfg().must.mode].toLowerCase()], ['required', 'Required'], ['optional', 'Optional'], ['off', 'Not needed']].map(function (o) { return '<option value="' + o[0] + '"' + ((m.visit || '') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div></div>' : '') +
         '<details class="pe-more"' + (S.openMore === 'data-mhow|' + i ? ' open' : '') + '><summary>Note, how-to lines, remove</summary><label class="field"><span>Note to staff</span><textarea rows="2" data-mf="text" data-mi="' + i + '">' + esc(m.text || '') + '</textarea></label>' + howEditHTML(m.how, 'data-mhow', i) +
         '<div class="pe-row2"><span></span><button class="btn small" data-act="mustRemove" data-mi="' + i + '">Remove must-do</button></div></details></article>';
     });
@@ -2386,6 +2416,31 @@
       (snap.exc ? '<p class="note warn" style="margin-top:10px"><b>The RM published this week over capacity:</b> ' + esc(snap.exc) + '</p>' : '') +
       table(snap.ta, 'TA priorities') + (snap.duka && snap.duka.length ? table(snap.duka, 'Duka priorities') : '');
   }
+  /* the RM's visit report settings, per visit kind: report, GPS and the questions */
+  function visitCfgHTML() {
+    if (S.wk === 0 || S.role === 'ta' || S.role === 'da' || S.role === 'dir') return '';
+    var c = vcfg(), ro = S.role !== 'rm', req = VKINDS.filter(function (k) { return c[k].mode === 'required'; }).length, opt = VKINDS.filter(function (k) { return c[k].mode === 'optional'; }).length;
+    var h = '<details class="panel sec vcfg"' + (S.vcfgOpen ? ' open' : '') + '><summary><b>Field visit reports</b> <span class="sub">Required for ' + req + ', optional for ' + opt + ' of ' + VKINDS.length + ' kinds of visit' + (ro ? ' · set by the RM' : '') + '</span></summary>' +
+      '<p class="sub" style="margin:10px 0">For each kind of visit: whether the TA must file a report to close the task, whether GPS is taken, and the questions. A priority or a must-do can override the report setting on its own card. Applies to the whole region.</p>' +
+      '<div class="scroll"><table><thead><tr><th>Visit</th><th>Report</th><th>GPS</th><th>Questions</th></tr></thead><tbody>';
+    VKINDS.forEach(function (k) {
+      var x = c[k], over = k === 'must' ? mustsWk().filter(function (m) { return m.visit; }).length : k === 'ageing' ? 0 : prios().filter(function (p) { return p.metric === k && p.visit; }).length;
+      h += '<tr><td><b>' + esc(vkLabel(k)) + '</b>' + (over ? '<div class="muted" style="font-size:13px">' + over + ' overridden on ' + (k === 'must' ? 'a must-do' : 'a priority') + '</div>' : '') + '</td>' +
+        (ro ? '<td>' + MODE_WORD[x.mode] + '</td><td>' + (x.mode === 'off' ? '–' : GPS_WORD[x.gps]) + '</td><td>' + x.qs.length + '</td></tr>' :
+        '<td><select data-vc="' + k + '|mode" aria-label="Report for ' + esc(vkLabel(k)) + '">' + ['required', 'optional', 'off'].map(function (o) { return '<option value="' + o + '"' + (x.mode === o ? ' selected' : '') + '>' + MODE_WORD[o] + '</option>'; }).join('') + '</select></td>' +
+        '<td><select data-vc="' + k + '|gps" aria-label="GPS for ' + esc(vkLabel(k)) + '"' + (x.mode === 'off' ? ' disabled' : '') + '>' + ['required', 'optional', 'off'].map(function (o) { return '<option value="' + o + '"' + (x.gps === o ? ' selected' : '') + '>' + GPS_WORD[o] + '</option>'; }).join('') + '</select></td>' +
+        '<td><button class="btn small" data-act="vqEdit" data-kind="' + k + '"' + (S.vqEdit === k ? ' aria-pressed="true"' : '') + '>' + x.qs.length + ' question' + (x.qs.length === 1 ? '' : 's') + '</button></td></tr>');
+      if (S.vqEdit === k && !ro) {
+        h += '<tr class="vq-ed"><td colspan="4"><ol class="vq-list">' + x.qs.map(function (q, qi) {
+          var ty = Array.isArray(q[2]) ? 'choice' : q[2];
+          return '<li><input type="text" data-vqe="' + k + '|' + qi + '|label" value="' + esc(q[1]) + '" aria-label="Question"><select data-vqe="' + k + '|' + qi + '|type" aria-label="Answer type">' + [['num', 'Number'], ['yn', 'Yes / No'], ['choice', 'Pick one'], ['text', 'Text']].map(function (o) { return '<option value="' + o[0] + '"' + (ty === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
+            (ty === 'choice' ? '<input type="text" class="vq-opts" data-vqe="' + k + '|' + qi + '|opts" value="' + esc(q[2].join(', ')) + '" aria-label="Choices, separated by commas" placeholder="Choices, separated by commas">' : '') +
+            '<label class="pe-chk"><input type="checkbox" data-vqe="' + k + '|' + qi + '|req"' + (q[3] ? ' checked' : '') + '> Required</label><button class="btn small" data-act="vqDel" data-kind="' + k + '" data-qi="' + qi + '"' + (x.qs.length <= 1 ? ' disabled' : '') + '>Remove</button></li>';
+        }).join('') + '</ol><div class="planhd"><button class="btn small" data-act="vqAdd" data-kind="' + k + '"' + (x.qs.length >= 8 ? ' disabled' : '') + '>Add a question</button><button class="btn small" data-act="vqReset" data-kind="' + k + '">Back to the standard questions</button><span class="sub">A question marked Required must be answered before the report saves.</span></div></td></tr>';
+      }
+    });
+    return h + '</tbody></table></div></details>';
+  }
   function fixedHrsHTML() {
     if (S.role !== 'rm' || S.wk === 0) return '';
     return '<details class="panel sec fixedh"' + (S.fixOpen ? ' open' : '') + '><summary><b>Time in a TA\u2019s week</b> <span class="sub">' + (fixedH() ? fixedH() + ' h fixed duties' : 'No fixed duties') + ' · ' + moveMin() + ' min to get to each place</span></summary><label class="field" style="margin-top:12px;flex-direction:row;align-items:center;gap:12px;flex-wrap:wrap"><span style="text-transform:none;letter-spacing:0;font-size:15px;color:var(--ink)"><b>Fixed duties this week</b>: hours per TA already taken by training or meetings</span>' +
@@ -2549,7 +2604,7 @@
   function ents(o) { return Object.keys(o || {}).map(function (k) { return { k: k, v: o[k] }; }); }
   function unents(l) { var o = {}; (l || []).forEach(function (e) { o[e.k] = e.v; }); return o; }
   function docData(path) {
-    if (path === 'wp/plan') return { v: 1, prios: ents(S.prios), dprios: ents(S.dprios), wkPrios: ents(S.wkPrios), wkDprios: ents(S.wkDprios), wkPub: ents(S.wkPub), wkPubSnap: ents(S.wkPubSnap), wkExc: ents(S.wkExc), fixedHrs: ents(S.fixedHrs), moveMin: ents(S.moveMin), acc: ents(S.acc), support: ents(S.support), done: ents(S.done), acts: ents(S.acts), closed: ents(S.closed), musts: ents(S.musts), wkMusts: ents(S.wkMusts), mustSt: ents(S.mustSt), goals: S.goals, splits: ents(S.splits), splitBy: ents(S.splitBy), visits: ents(S.visits) };
+    if (path === 'wp/plan') return { v: 1, prios: ents(S.prios), dprios: ents(S.dprios), wkPrios: ents(S.wkPrios), wkDprios: ents(S.wkDprios), wkPub: ents(S.wkPub), wkPubSnap: ents(S.wkPubSnap), wkExc: ents(S.wkExc), fixedHrs: ents(S.fixedHrs), moveMin: ents(S.moveMin), acc: ents(S.acc), support: ents(S.support), done: ents(S.done), acts: ents(S.acts), closed: ents(S.closed), musts: ents(S.musts), wkMusts: ents(S.wkMusts), mustSt: ents(S.mustSt), goals: S.goals, splits: ents(S.splits), splitBy: ents(S.splitBy), visits: ents(S.visits), vcfg: ents(S.vcfg) };
     var out = [];
     Object.keys(S.plans).forEach(function (k) { var pl = S.plans[k]; if (pl.status === 'proposed' && !pl.days && !pl.log.length) return; var c = copyOf(pl); delete c.snap; out.push({ k: k, v: c }); });
     return { v: 1, plans: out };
@@ -2559,7 +2614,7 @@
       var pr = unents(d.prios), dp = unents(d.dprios);
       Object.keys(pr).forEach(function (r) { S.prios[r] = pr[r]; }); Object.keys(dp).forEach(function (r) { S.dprios[r] = dp[r]; });
       S.wkPrios = unents(d.wkPrios); S.wkDprios = unents(d.wkDprios); S.wkPub = unents(d.wkPub); S.wkPubSnap = unents(d.wkPubSnap); S.wkExc = unents(d.wkExc); S.fixedHrs = unents(d.fixedHrs); S.moveMin = unents(d.moveMin); S.acc = unents(d.acc);
-      S.support = unents(d.support); S.done = unents(d.done); S.acts = unents(d.acts); S.closed = unents(d.closed); S.musts = unents(d.musts); S.wkMusts = unents(d.wkMusts); S.mustSt = unents(d.mustSt); if (d.goals && d.goals.list) S.goals = d.goals; S.splits = unents(d.splits); S.splitBy = unents(d.splitBy); S.visits = unents(d.visits);
+      S.support = unents(d.support); S.done = unents(d.done); S.acts = unents(d.acts); S.closed = unents(d.closed); S.musts = unents(d.musts); S.wkMusts = unents(d.wkMusts); S.mustSt = unents(d.mustSt); if (d.goals && d.goals.list) S.goals = d.goals; S.splits = unents(d.splits); S.splitBy = unents(d.splitBy); S.visits = unents(d.visits); S.vcfg = unents(d.vcfg);
     } else S.plans = unents(d.plans);
   }
   function saveState(st) {
@@ -2807,6 +2862,10 @@
     }
     if (act === 'taskDone') { S.done[b.dataset.k] = true; toast('Marked done.'); return render(); }
     if (act === 'taskUndo') { delete S.done[b.dataset.k]; delete S.visits[b.dataset.k]; return render(); }
+    if (act === 'vqEdit') { S.vcfgOpen = true; S.vqEdit = S.vqEdit === b.dataset.kind ? null : b.dataset.kind; return render(); }
+    if (act === 'vqAdd') { S.vcfgOpen = true; vcfg()[b.dataset.kind].qs.push(['q' + Date.now().toString(36), 'New question', 'text', false]); toast('Question added. Give it a name.'); return render(); }
+    if (act === 'vqDel') { S.vcfgOpen = true; vcfg()[b.dataset.kind].qs.splice(+b.dataset.qi, 1); toast('Question removed.'); return render(); }
+    if (act === 'vqReset') { S.vcfgOpen = true; vcfg()[b.dataset.kind].qs = defaultVcfg()[b.dataset.kind].qs; toast('Back to the standard questions.'); return render(); }
     if (act === 'vOpen') { S.vForm = b.dataset.k; S.supForm = null; return render(); }
     if (act === 'vCancel') { S.vForm = null; return render(); }
     if (act === 'vGps') {
@@ -2822,16 +2881,17 @@
     if (act === 'vSend') {
       var vkey = b.dataset.k, vp = vkey.split('|'), vperson = DATA.byId[vp[0]], vdi = +vp[3], vd = S.vDraft[vkey] || {}, vg = S.vGps[vkey];
       var vrow = comp(S.region).byTA[vperson.id] || comp(S.region).byDA[vperson.id], vpl = peekPlan(vperson.id), vday = (vpl ? effDays(vpl, vrow) : vrow.plan.days).filter(function (x) { return x.i === vdi; })[0];
-      var vblk = vday ? vday.blocks.filter(function (bb, n) { return taskKey(vperson.id, vdi, bb, n) === vkey; })[0] : null, vkind = vblk && visitKind(vblk);
+      var vblk = vday ? vday.blocks.filter(function (bb, n) { return taskKey(vperson.id, vdi, bb, n) === vkey; })[0] : null, vmo = vblk && visitMode(vperson, vblk), vkind = vmo && vmo.mode !== 'off' && vmo.kind;
       if (!vkind) { S.vForm = null; return render(); }
-      var q0 = VISIT_Q[vkind][0];
-      if (q0[2] === 'num' && (vd[q0[0]] === '' || vd[q0[0]] == null)) { toast('Fill in “' + q0[1] + '” first.'); return; }
-      if (!vg) { toast('Capture GPS first. If it is not available, the form asks why.'); return; }
-      var ans = {}; VISIT_Q[vkind].forEach(function (q) { if (vd[q[0]] != null && vd[q[0]] !== '') ans[q[0]] = vd[q[0]]; });
+      var miss = vqs(vkind).filter(function (q) { return q[3] && (vd[q[0]] === '' || vd[q[0]] == null); })[0];
+      if (miss) { toast('Fill in “' + miss[1] + '” first.'); return; }
+      if (!vg && vmo.gps === 'required') { toast('Capture GPS first. If it is not available, the form asks why.'); return; }
+      var ans = {}; vqs(vkind).forEach(function (q) { if (vd[q[0]] != null && vd[q[0]] !== '') ans[q[0]] = vd[q[0]]; });
       var now = new Date();
       S.visits[vkey] = { personId: vperson.id, zoneId: vperson.zoneId, region: S.region, wk: S.wk, day: vdi, hour: now.getHours(), min: now.getMinutes(), kind: vkind, title: vblk.title, where: vblk.where || '', ans: ans, note: (vd._note || '').trim(),
-        gps: vg.lat != null ? { lat: +vg.lat.toFixed(6), lon: +vg.lon.toFixed(6), acc: Math.round(vg.acc) } : { why: vd._nogps || NOGPS[1] } };
-      S.done[vkey] = true; S.vForm = null; delete S.vDraft[vkey]; delete S.vGps[vkey];
+        gps: vmo.gps === 'off' ? null : vg && vg.lat != null ? { lat: +vg.lat.toFixed(6), lon: +vg.lon.toFixed(6), acc: Math.round(vg.acc) } : { why: vmo.gps === 'optional' ? 'Optional, not taken' : vd._nogps || NOGPS[1] } };
+      S.done[vkey] = true;
+      if (vblk.pid === 'must') { var vmm = musts().filter(function (x) { return x.id === vblk.mid; })[0], vmu = vmm.per === 'territory' ? vperson : vmm.per === 'zone' ? DATA.byId[vperson.zoneId] : DATA.byId[vperson.areaId], vcur = mustState(vmm, vmu); S.mustSt[mustKey(vmm, vmu)] = { day: vcur.day, done: true }; } S.vForm = null; delete S.vDraft[vkey]; delete S.vGps[vkey];
       toast('Visit report saved. The task is done.'); return render();
     }
     if (act === 'supOpen') { S.supForm = b.dataset.k; return render(); }
@@ -2856,7 +2916,7 @@
     if (act === 'resetNo') { S.confirmReset = false; return render(); }
     if (act === 'resetYes') {
       S.confirmReset = false; S.goals = WP.defaultGoals(); DATA.regions.forEach(function (r) { S.prios[r.id] = WP.defaultPriorities(r.id); S.dprios[r.id] = WP.defaultDukaPriorities(r.id); });
-      S.wkPrios = {}; S.wkDprios = {}; S.wkPub = {}; S.acc = {}; S.plans = {}; S.musts = {}; S.wkMusts = {}; S.mustSt = {}; S.splits = {}; S.splitBy = {}; S.visits = {}; S.done = {}; S.edit = false; toast('Cleared. Everyone now sees the sample data.'); return render();
+      S.wkPrios = {}; S.wkDprios = {}; S.wkPub = {}; S.acc = {}; S.plans = {}; S.musts = {}; S.wkMusts = {}; S.mustSt = {}; S.splits = {}; S.splitBy = {}; S.visits = {}; S.vcfg = {}; S.done = {}; S.edit = false; toast('Cleared. Everyone now sees the sample data.'); return render();
     }
     if (act === 'pickWeek') { leaveEdit(); S.wk = +b.dataset.wk; S.tab = 'priorities'; return render(); }
     if (act === 'wkStart' || act === 'wkStartDefault') {
@@ -3008,6 +3068,7 @@
   }
 
   function onInput(e) {
+    if (e.target.dataset.vqe && /\|label$/.test(e.target.dataset.vqe)) { var vi = e.target.dataset.vqe.split('|'), vq0 = vcfg()[vi[0]].qs[+vi[1]]; if (vq0 && e.target.value.trim()) vq0[1] = e.target.value; return; }
     if (e.target.dataset.vq) { var vq = e.target.dataset.vq, cut = vq.lastIndexOf('|'), vkk = vq.slice(0, cut); (S.vDraft[vkk] = S.vDraft[vkk] || {})[vq.slice(cut + 1)] = e.target.value; return; }
     if (e.target.dataset.gf === 'title') { var gi = S.goals.list[+e.target.dataset.gi]; if (gi) gi.title = e.target.value; return; }
     if (e.target.dataset.gf) return;
@@ -3025,13 +3086,22 @@
     var f = e.target.dataset.f; if (!f) return;
     var i = +e.target.dataset.i, p = prios()[i], v = e.target.value;
     if (f === 'title' || f === 'text') p[f] = v;
-    else if (f === 'metric' || f === 'pillar' || f === 'mode' || f === 'norm' || f === 'level' || f === 'weeks' || f === 'wkNo' || f === 'type') return; // handled on change
+    else if (f === 'metric' || f === 'pillar' || f === 'mode' || f === 'norm' || f === 'visit' || f === 'level' || f === 'weeks' || f === 'wkNo' || f === 'type') return; // handled on change
     else p[f] = Math.max(0, Number(v) || 0);
     if (f === 'deadline') return;
     refreshLive();
   }
   function onChange(e) {
     var t = e.target;
+    if (t.dataset.vc) { var vc = t.dataset.vc.split('|'); S.vcfgOpen = true; vcfg()[vc[0]][vc[1]] = t.value; toast(vkLabel(vc[0]) + ': ' + (vc[1] === 'mode' ? 'report ' + MODE_WORD[t.value].toLowerCase() : 'GPS ' + GPS_WORD[t.value].toLowerCase()) + '.'); return render(); }
+    if (t.dataset.vqe) {
+      var ve = t.dataset.vqe.split('|'), vqq = vcfg()[ve[0]].qs[+ve[1]]; if (!vqq) return; S.vcfgOpen = true;
+      if (ve[2] === 'type') vqq[2] = t.value === 'choice' ? ['Option 1', 'Option 2'] : t.value;
+      else if (ve[2] === 'req') vqq[3] = t.checked;
+      else if (ve[2] === 'opts') { var ol = t.value.split(',').map(function (x) { return x.trim(); }).filter(Boolean); vqq[2] = ol.length ? ol : ['Option 1']; }
+      else if (ve[2] === 'label') vqq[1] = t.value.trim() || vqq[1];
+      return render();
+    }
     if (t.id === 'goalPer') { S.goals.period = t.value; return render(); }
     if (t.dataset.gf && t.dataset.gf !== 'title') {
       var g = S.goals.list[+t.dataset.gi]; if (!g) return;
@@ -3056,6 +3126,7 @@
       if (mf === 'lead') { var old = mx.lead; mx.lead = t.value; mx.with = (mx.with || []).filter(function (r) { return r !== t.value; }); if (old !== t.value && mx.with.indexOf(old) < 0) mx.with.push(old); mx.with.sort(function (a, b) { return ['AC', 'ZS', 'TA'].indexOf(a) - ['AC', 'ZS', 'TA'].indexOf(b); }); if (PER_OK[mx.lead].indexOf(mx.per) < 0) mx.per = 'territory'; }
       else if (mf === 'with') { mx.with = (mx.with || []).filter(function (r) { return r !== t.dataset.mr; }); if (t.checked) mx.with.push(t.dataset.mr); mx.with.sort(function (a, b) { return ['AC', 'ZS', 'TA'].indexOf(a) - ['AC', 'ZS', 'TA'].indexOf(b); }); }
       else if (mf === 'per') mx.per = t.value;
+      else if (mf === 'visit') { if (t.value) mx.visit = t.value; else delete mx.visit; }
       else if (mf === 'deadline') mx.deadline = +t.value;
       else if (mf === 'hours') mx.hours = Math.max(0.5, Math.min(8, Math.round((+t.value || 1) * 2) / 2));
       if (mf === 'lead' || mf === 'per') mx.seed = false; // the sample states no longer match
@@ -3132,6 +3203,7 @@
     if (f === 'wkNo') { p.wkNo = +t.value; return render(); }
     if (f === 'type') { p.type = t.value; return render(); }
     if (f === 'norm') { p.norm = +t.value; return render(); }
+    if (f === 'visit') { if (t.value) p.visit = t.value; else delete p.visit; toast(t.value ? 'Visit report ' + MODE_WORD[t.value].toLowerCase() + ' for this priority.' : 'This priority follows the region setting.'); return render(); }
     refreshLive();
     // other tabs read the model fresh on the next render
   }
