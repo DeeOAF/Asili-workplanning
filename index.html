@@ -1134,8 +1134,45 @@ body::before { background: var(--bg); }
 .vcfg summary .sub { margin-left: 8px; }
 .pe-s select[data-f="visit"], .pe-s select[data-mf="visit"] { max-width: 100%; min-width: 0; }
 
+/* Engine learning (real duka sales from Odoo, names removed) */
+.lrn-src p + p { margin-top: 6px; }
+.lrn-live { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.lrn-chart { width: 100%; max-width: 760px; height: auto; display: block; }
+.lrn-chart text { font-size: 11px; fill: var(--ink-2); font-family: inherit; }
+.lrn-chart .g { stroke: var(--line-2); stroke-width: 1; }
+.lrn-chart .sel { stroke: var(--ink-2); stroke-width: 1; stroke-dasharray: 3 3; }
+.lrn-chart .sold { fill: none; stroke: var(--t-green-dark); stroke-width: 2.5; }
+.lrn-chart .guess { fill: none; stroke: #c98a00; stroke-width: 2; stroke-dasharray: 6 4; }
+.lrn-chart .sold-d { fill: var(--t-green-dark); }
+.lrn-chart .guess-d { fill: #c98a00; }
+.lrn-key { display: flex; flex-wrap: wrap; gap: 16px; font-size: 13px; color: var(--ink-2); margin: 6px 0 10px; }
+.lrn-key span::before { content: ''; display: inline-block; width: 14px; height: 4px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+.lrn-key .k-sold::before { background: var(--t-green-dark); }
+.lrn-key .k-guess::before { background: #c98a00; }
+.lrn-key .k-ass::before { background: var(--line-2); }
+.lrn-step { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 6px 0 10px; }
+.lrn-step > b { align-self: center; min-width: 120px; text-align: center; }
+.lrn-say { margin: 8px 0 12px; line-height: 1.5; }
+.eng-t tr.lrn-on td { background: var(--surface-2); }
+.lrn-days { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; max-width: 520px; }
+.ld { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 13px; }
+.ld-bars { height: 110px; width: 100%; display: flex; align-items: flex-end; justify-content: center; gap: 4px; }
+.ld-bars span { width: 16px; border-radius: 3px 3px 0 0; }
+.ld-l { background: var(--t-green-dark); }
+.ld-a { background: var(--line-2); }
+.ld small { color: var(--ink-2); }
+.lrn-tbl { max-height: 560px; overflow: auto; }
+.lrn-tbl thead th { position: sticky; top: 0; z-index: 1; }
+details.how { margin-top: 12px; border-top: 1px solid var(--line-2); padding-top: 8px; }
+details.how > summary { cursor: pointer; font-weight: 700; color: var(--t-green-dark); min-height: 36px; display: flex; align-items: center; }
+details.how p { margin: 6px 0 0; line-height: 1.5; color: var(--ink-2); }
+.tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 10px; background: var(--t-green-20); color: var(--t-green-dark); margin-left: 4px; }
+
 </style>
 <div id="app"></div>
+<script>
+
+</script>
 <script>
 /* Work Planning engine: illustrative data generator + deterministic cascade.
    No DOM access. All arithmetic is plain code; nothing here calls a language model. */
@@ -1167,7 +1204,7 @@ body::before { background: var(--bg); }
     aggr:     { label: 'Produce aggregated',       unit: 'bags',    kind: 'count',  hrs: 0.3,       mean: 7.5 },
     contact:  { label: 'Groups not contacted lately', unit: 'groups', kind: 'rule',  hrs: 0.75,      mean: 0, of: 'flagged', rule: 'Reach every group nobody has contacted for this many days or more' },
     // Duka Assistants: a separate workforce selling for cash at the dukas (TAs sell on credit and do extension)
-    dsales:   { label: 'Duka cash sales',          unit: 'KES',        kind: 'count', hrs: 1 / 25000, mean: 38000, owner: 'DA' },
+    dsales:   { label: 'Duka cash sales',          unit: 'KES',        kind: 'count', hrs: 1 / 25000, mean: 38000, owner: 'DA', of: 'usual' },
     tms:      { label: 'TMS validations',          unit: 'validations', kind: 'count', hrs: 0.4,      mean: 4.2,   owner: 'DA' },
     invvar:   { label: 'Inventory variances resolved', unit: 'variances', kind: 'count', hrs: 1.25,  mean: 1.1,   owner: 'DA' },
     expiry:   { label: 'Seed expiry risks cleared', unit: 'SKUs',      kind: 'count', hrs: 0.75,      mean: 1.4,   owner: 'DA' },
@@ -1198,7 +1235,8 @@ body::before { background: var(--bg); }
     flagged:{ label: 'of the groups the rule flags', short: 'flagged groups' },
     gls:    { label: 'of their group leaders', short: 'group leaders (25 each)' },
     hvcs:   { label: 'of their HVC clients', short: 'HVC clients' },
-    dukas:  { label: 'of their dukas', short: 'dukas (6 each)' }
+    dukas:  { label: 'of their dukas', short: 'dukas (6 each)' },
+    usual:  { label: 'of the duka’s usual week', short: 'usual week (learnt from sales)' }
   };
   function modeOf(p) { var m = METRICS[p.metric]; if (!m.of) return 'num'; return p.mode || (m.kind === 'count' ? 'num' : 'pct'); }
   /* the kind the engine works the priority as: a % of the season target is a trajectory, a % of a list is a share,
@@ -1553,7 +1591,8 @@ body::before { background: var(--bg); }
           }
           dd[mk] = arr; a0[mk] = 0;
         });
-        var o = { id: id, name: personName(), role: 'DA', regionId: rg.id, areaId: ar.id, zoneId: zn.id, territory: null, f: f, season: {}, due: 0, A0: a0, pool: {}, daily: dd, groups: [], dukas: [] };
+        var usual = {}; Object.keys(dd).forEach(function (mk) { usual[mk] = Math.round(dd[mk].reduce(function (a, b) { return a + b; }, 0) * clip(1 + 0.12 * gauss('du|' + id + '|' + mk), 0.7, 1.3)); });
+        var o = { usual: usual, id: id, name: personName(), role: 'DA', regionId: rg.id, areaId: ar.id, zoneId: zn.id, territory: null, f: f, season: {}, due: 0, A0: a0, pool: {}, daily: dd, groups: [], dukas: [] };
         var dk = ['Agrovet', 'Farm Shop', 'Stores', 'Duka', 'Agro Centre', 'Traders'];
         for (var j = 0; j < 6; j++) { var vv = village(); o.dukas.push({ name: vv + ' ' + dk[(j + k) % dk.length], village: vv }); }
         o.patch = o.dukas[0].village + ' to ' + o.dukas[5].village;
@@ -1584,6 +1623,7 @@ body::before { background: var(--bg); }
     if (of === 'hvcs') return o.hvcClients || 0;
     if (of === 'gls') return (o.groups || []).length;
     if (of === 'dukas') return (o.dukas || []).length;
+    if (of === 'usual') return (o.usual && o.usual[p.metric]) || 0;
     if (of === 'flagged') return flaggedGroups(o, p).length;
     return null;
   }
@@ -2376,6 +2416,42 @@ body::before { background: var(--bg); }
     H2: { label: 'H2 2026', long: 'July to December 2026', end: '31 Dec 2026', weeks: 26, before: 19 },
     Y:  { label: '2026', long: 'January to December 2026', end: '31 Dec 2026', weeks: 52, before: 45 }
   };
+  /* ---------- learning from real sales (Odoo duka sales, de-identified) ----------
+     The engine guesses each duka's usual week from the weeks it has seen, checks every way of guessing against the
+     weeks that followed, and uses the one that has been closest. Nothing here is made up: it reads what it is given. */
+  var LEARN_METHODS = {
+    last: { label: 'Last week', fn: function (h) { return h[h.length - 1]; } },
+    med4: { label: 'Middle of the last 4 weeks', fn: function (h) { var s = h.slice(-4).sort(function (a, b) { return a - b; }), n = s.length; return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; } },
+    avg4: { label: 'Average of the last 4 weeks', fn: function (h) { var s = h.slice(-4); return sum(s, function (x) { return x; }) / s.length; } },
+    ewm:  { label: 'Recent weeks count more', fn: function (h) { var f = h[0]; for (var i = 1; i < h.length; i++) f = 0.5 * h[i] + 0.5 * f; return f; } }
+  };
+  var LEARN_MIN = 4; // weeks seen before the engine guesses
+  function learnUsual(series, i, method) { var h = series.slice(0, i); return h.length ? LEARN_METHODS[method].fn(h) : 0; }
+  /* how close each way of guessing was in week i: WAPE = sum |guess - sold| / sum sold, over the dukas given */
+  function learnWeek(list, i, method) {
+    var f = 0, a = 0, e = 0;
+    list.forEach(function (s) { var g = learnUsual(s, i, method), x = s[i]; f += g; a += x; e += Math.abs(g - x); });
+    return { guess: f, sold: a, wape: a > 0 ? e / a : 0 };
+  }
+  /* the method the engine would pick before week i: lowest error over the (up to 4) weeks before it that it could check */
+  function learnPick(list, i) {
+    var best = null;
+    Object.keys(LEARN_METHODS).forEach(function (k) {
+      var n = 0, err = 0;
+      for (var j = Math.max(LEARN_MIN, i - 4); j < i; j++) { err += learnWeek(list, j, k).wape; n++; }
+      var sc = n ? err / n : Infinity;
+      if (!best || sc < best.err) best = { method: k, err: sc, checked: n };
+    });
+    return best;
+  }
+  /* the share of a week each day brings, learnt from daily sales (Mon..Sat); the engine assumes DAYF otherwise */
+  function learnShape(dailyList) {
+    var t = [0, 0, 0, 0, 0, 0]; dailyList.forEach(function (d) { for (var i = 0; i < 6; i++) t[i] += d[i] || 0; });
+    var all = t[0] + t[1] + t[2] + t[3] + t[4] + t[5];
+    return all > 0 ? t.map(function (x) { return x / all; }) : DAYF.map(function (x) { return x / 5.4; });
+  }
+  function assumedShape() { return DAYF.map(function (x) { return x / 5.4; }); }
+
   var GOAL_OF = { season: 1, due: 1, gls: 1, dukas: 1 }; // data sets a goal can be split by (the contact rule is weekly only)
   function goalBaseOf(o, m) {
     var of = METRICS[m].of;
@@ -2441,6 +2517,7 @@ body::before { background: var(--bg); }
     DAYS: DAYS, DAY_DATES: DAY_DATES, DAY_CAP: DAY_CAP, WEEK_HOURS: WEEK_HOURS, METRICS: METRICS, PILLARS: PILLARS, pillarOf: pillarOf, pillarOfP: pillarOfP, blockText: blockText, ownedByDA: ownedByDA, defaultDukaPriorities: defaultDukaPriorities, daRowsFor: daRowsFor, KIND_LABEL: KIND_LABEL, defaultMusts: defaultMusts, BASES: BASES, modeOf: modeOf, kindOf: kindOf,
     REGION_DEFS: REGION_DEFS, generateData: generateData, defaultPriorities: defaultPriorities,
     calcTA: calcTA, computeRegion: computeRegion, aggregate: aggregate, focusOf: focusOf, reviewUnit: reviewUnit, history: history, histUnit: histUnit, weekCheck: weekCheck, normCheck: normCheck,
+    LEARN_METHODS: LEARN_METHODS, LEARN_MIN: LEARN_MIN, learnUsual: learnUsual, learnWeek: learnWeek, learnPick: learnPick, learnShape: learnShape, assumedShape: assumedShape,
     allocateZone: allocateZone, planTA: planTA, PERIODS: PERIODS, defaultGoals: defaultGoals, goalUnit: goalUnit, goalScore: goalScore, goalMode: goalMode, goalBaseOf: goalBaseOf, GOAL_OF: GOAL_OF, TRAVEL_H: TRAVEL_H, paceAt: paceAt, sum: sum,
     hashRng: hashRng, typeOf: typeOf, levelOf: levelOf, weeksOf: weeksOf, wkNoOf: wkNoOf, pacePeriod: pacePeriod, splitOf: splitOf, unitTarget: unitTarget, unitsAt: unitsAt, tasOf: tasOf, kidsOf: kidsOf, dataOf: dataOf, hoursPerUnit: hoursPerUnit, paceWords: paceWords, LEVELS: LEVELS, STRETCH: STRETCH
   };
@@ -2498,12 +2575,12 @@ body::before { background: var(--bg); }
     if (S.role === 'ta') { var t = sTa(); return { level: 'Territory', name: t.territory, sub: 'TA ' + t.name, id: t.id }; }
     return { level: 'Region', name: reg.name, sub: 'RM ' + reg.rm, id: reg.id };
   }
-  var ROLE_TABS = { dir: ['home', 'priorities', 'data'], rm: ['home', 'priorities', 'team', 'summary', 'visits', 'engine', 'overview', 'cascade', 'review', 'trend', 'week', 'data'], ac: ['home', 'priorities', 'team', 'summary', 'visits', 'engine', 'cascade', 'review', 'trend', 'week', 'data'], zs: ['home', 'priorities', 'team', 'summary', 'visits', 'engine', 'cascade', 'review', 'trend', 'week', 'data'], ta: ['home', 'priorities', 'review', 'trend', 'data'], da: ['home', 'priorities', 'data'] };
+  var ROLE_TABS = { dir: ['home', 'priorities', 'learn', 'data'], rm: ['home', 'priorities', 'team', 'summary', 'visits', 'engine', 'learn', 'overview', 'cascade', 'review', 'trend', 'week', 'data'], ac: ['home', 'priorities', 'team', 'summary', 'visits', 'engine', 'learn', 'cascade', 'review', 'trend', 'week', 'data'], zs: ['home', 'priorities', 'team', 'summary', 'visits', 'engine', 'learn', 'cascade', 'review', 'trend', 'week', 'data'], ta: ['home', 'priorities', 'review', 'trend', 'data'], da: ['home', 'priorities', 'data'] };
   var MAIN_TABS = ['home', 'priorities', 'team'];
-  var TAB_GROUPS = [['Plan', ['overview', 'priorities', 'accept']], ['Track', ['summary', 'visits', 'cascade', 'review', 'trend']], ['Act', ['team', 'week']], ['Reference', ['data']]];
+  var TAB_GROUPS = [['Plan', ['overview', 'priorities', 'accept']], ['Track', ['summary', 'visits', 'learn', 'cascade', 'review', 'trend']], ['Act', ['team', 'week']], ['Reference', ['data']]];
   function tabLabel(id) {
     return { home: S.role === 'ta' || S.role === 'da' ? 'My week' : 'Home', priorities: S.role === 'dir' ? 'Goals' : 'Priorities', team: S.role === 'zs' ? 'Flags to resolve' : 'Flags',
-      engine: 'The engine at work', summary: 'Daily summary', visits: 'Visit reports', overview: 'All regions', cascade: 'Detailed table', review: 'Scorecards', trend: 'Week on week', week: S.role === 'ta' ? 'Change my plan' : 'A territory’s full plan', data: 'How it works' }[id] || id;
+      engine: 'The engine at work', learn: 'Engine learning', summary: 'Daily summary', visits: 'Visit reports', overview: 'All regions', cascade: 'Detailed table', review: 'Scorecards', trend: 'Week on week', week: S.role === 'ta' ? 'Change my plan' : 'A territory’s full plan', data: 'How it works' }[id] || id;
   }
   var PICON = {
     enrolment: '<circle cx="9" cy="8.5" r="2.6"/><circle cx="15.5" cy="9.5" r="2.1"/><path d="M4.5 18c.6-3 2.4-4.6 4.5-4.6s3.9 1.6 4.5 4.6M13.6 14.2c.6-.4 1.2-.6 1.9-.6 1.8 0 3.2 1.4 3.7 4.4"/>',
@@ -5044,7 +5121,138 @@ body::before { background: var(--bg); }
 
 
 
-  var VIEWS = { summary: viewSummary, visits: viewVisits, engine: viewEngine, team: viewFlags, home: viewHome, overview: viewOverview, priorities: viewPrioMerged, cascade: viewCascade, review: viewReview, trend: viewTrend, accept: viewAccept, teamOld: viewTeam, week: viewWeek, data: function () { return viewData() + resetHTML(); } };
+  /* ---------- Engine learning: real duka sales from Odoo, de-identified (src/odoo-data.js, tools/odoo-snapshot.js) ---------- */
+  var ODOO = window.WP_ODOO || null;
+  var LRN = { wk: null, pct: 100, method: 'auto', live: null };   // never saved: real figures stay out of the shared state
+  var KES = function (x) { return 'KES ' + Math.round(x).toLocaleString('en-GB'); };
+  var KESk = function (x) { x = Math.round(x); return x >= 1e6 ? 'KES ' + (x / 1e6).toFixed(1) + 'M' : x >= 1e4 ? 'KES ' + Math.round(x / 1e3) + 'k' : 'KES ' + x.toLocaleString('en-GB'); };
+  function lrnZones() {
+    if (S.role === 'dir') { var o = []; DATA.regions.forEach(function (r) { o = o.concat(allZones(r)); }); return o; }
+    return scopeZones();
+  }
+  function lrnSeries(zs) { return zs.filter(function (z) { return ODOO.z[z.id] && !ODOO.z[z.id].none; }).map(function (z) { return ODOO.z[z.id].w; }); }
+  function lrnNW() { return ODOO.weeks.length - 1; } // complete weeks held; the last label is the live week
+  function lrnMethod(list, i) { if (LRN.method !== 'auto') return { method: LRN.method, err: null, checked: 0 }; var p = WP.learnPick(list, i); return p.checked ? p : { method: 'med4', err: null, checked: 0 }; }
+  /* the score day: a day counts once it is over (6pm) */
+  function lrnDay() { var h = new Date(ODOO.asOf).getUTCHours() + 3; return h >= 18 ? ODOO.today : ODOO.today - 1; }
+  function lrnChart(list, i0, sel) {
+    var nW = lrnNW(), W = 640, H = 190, L = 56, R = 26, T = 12, B = 28, pts = [], gs = [];
+    for (var i = 0; i < nW; i++) { var a = 0; list.forEach(function (s) { a += s[i]; }); pts.push(a); gs.push(i >= i0 ? learnGuessTotal(list, i) : null); }
+    var mx = Math.max.apply(null, pts.concat(gs.filter(function (x) { return x != null; }))) * 1.08 || 1;
+    var x = function (i) { return L + i * (W - L - R) / (nW - 1); }, y = function (v) { return T + (H - T - B) * (1 - v / mx); };
+    var path = function (arr) { var d = '', on = false; arr.forEach(function (v, i) { if (v == null) { on = false; return; } d += (on ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(v).toFixed(1); on = true; }); return d; };
+    var h = '<svg class="lrn-chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Weekly duka sales and the engine’s guess">';
+    [0, 0.5, 1].forEach(function (f) { var v = mx / 1.08 * f; h += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v) + '" y2="' + y(v) + '" class="g"/><text x="' + (L - 6) + '" y="' + (y(v) + 4) + '" text-anchor="end">' + esc(KESk(v).replace('KES ', '')) + '</text>'; });
+    ODOO.weeks.slice(0, nW).forEach(function (w, i) { if (i % 2 === 0 || i === nW - 1) h += '<text x="' + x(i) + '" y="' + (H - 8) + '" text-anchor="middle">' + esc(w) + '</text>'; });
+    if (sel != null) h += '<line x1="' + x(sel) + '" x2="' + x(sel) + '" y1="' + T + '" y2="' + (H - B) + '" class="sel"/>';
+    h += '<path d="' + path(pts) + '" class="sold"/><path d="' + path(gs) + '" class="guess"/>';
+    pts.forEach(function (v, i) { h += '<circle cx="' + x(i) + '" cy="' + y(v) + '" r="' + (i === sel ? 4.5 : 2.5) + '" class="sold-d"/>'; });
+    gs.forEach(function (v, i) { if (v != null) h += '<circle cx="' + x(i) + '" cy="' + y(v) + '" r="' + (i === sel ? 4.5 : 2.5) + '" class="guess-d"/>'; });
+    return h + '</svg><div class="lrn-key"><span class="k-sold">Sold</span><span class="k-guess">Engine’s guess, made before the week</span></div>';
+  }
+  function learnGuessTotal(list, i) { var m = lrnMethod(list, i).method; return WP.learnWeek(list, i, m).guess; }
+  function lrnLiveHTML() {
+    var st = LRN.live;
+    if (!st) return '<span class="muted" id="lrnLive">Live refresh from Odoo works on claude.ai for people who have the Odoo connector.</span>';
+    if (st.state === 'ready') return '<button class="btn small" data-act="lrnRefresh">Refresh from Odoo now</button> <span class="muted">Reads this week’s paid duka orders; names are dropped in your browser.</span>';
+    if (st.state === 'busy') return '<span class="muted">Reading Odoo…</span>';
+    if (st.state === 'done') return '<button class="btn small" data-act="lrnRefresh">Refresh again</button> <span class="muted">Updated from Odoo at ' + esc(st.at) + '. Not saved: each viewer refreshes for themselves.</span>';
+    return '<button class="btn small" data-act="lrnRefresh">Try again</button> <span class="note warn" style="display:inline-block;margin:0">' + esc(st.msg) + '</span>';
+  }
+  function viewLearn() {
+    if (!ODOO) return '<div class="panel sec"><p><b>No real sales in this copy.</b> This view reads real duka sales from Odoo, so it only has data in the copy shared on claude.ai, not on the public website.</p></div>';
+    var zs = lrnZones(), list = lrnSeries(zs), nW = lrnNW(), i0 = WP.LEARN_MIN + 1;
+    var sel = LRN.wk == null || LRN.wk >= nW ? nW - 1 : Math.max(i0, LRN.wk);
+    var u = S.role === 'dir' ? 'the country' : unitName(curUnit()), nm = zs.length, nHeld = list.length;
+    var asOf = new Date(ODOO.asOf), asTxt = DAYS_LONG[(asOf.getUTCDay() + 6) % 7] + ' ' + asOf.getUTCDate() + ' ' + ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][asOf.getUTCMonth()] + ', ' + String((asOf.getUTCHours() + 3) % 24).padStart(2, '0') + ':' + String(asOf.getUTCMinutes()).padStart(2, '0');
+    var h = '<div class="panel sec lrn-src"><p><b>Real sales, names removed.</b> These are real duka cash sales from Odoo (paid shop orders, Kenya), as totals per duka per day. Shop, staff and customer names are dropped before anything reaches this page; each duka shows only its zone and the prototype’s made-up assistant name. Everything else in the prototype is still made up.</p>' +
+      '<p class="sub">' + nHeld + ' of ' + nm + ' dukas in ' + esc(u) + ' have sales in Odoo. Data as of ' + esc(asTxt) + '. Weeks run Monday to Sunday; before ' + esc(ODOO.dailyFrom) + ' a Sunday is counted in the week before it.</p><p class="lrn-live">' + lrnLiveHTML() + '</p></div>';
+    if (!nHeld) return h;
+
+    // 1. guess, then check
+    var pick = lrnMethod(list, sel), wk = WP.learnWeek(list, sel, pick.method);
+    var tot = Math.abs(wk.guess - wk.sold) / Math.max(1, wk.guess);
+    h += '<section class="sec">' + secHead('trend', '1. Each week the engine guesses, then checks', 'It guesses each duka’s week from the weeks before, sees what was sold, and keeps the way of guessing that has been closest.') + '<div class="panel">' +
+      lrnChart(list, i0, sel) +
+      '<div class="lrn-step"><button class="btn small" data-act="lrnWk" data-d="-1"' + (sel <= i0 ? ' disabled' : '') + ' aria-label="Week before">◀</button><b>Week of ' + esc(ODOO.weeks[sel]) + '</b><button class="btn small" data-act="lrnWk" data-d="1"' + (sel >= nW - 1 ? ' disabled' : '') + ' aria-label="Week after">▶</button>' +
+      '<label class="field"><span>Way of guessing</span><select id="lrnMethod"><option value="auto"' + (LRN.method === 'auto' ? ' selected' : '') + '>Let the engine pick</option>' + Object.keys(WP.LEARN_METHODS).map(function (k) { return '<option value="' + k + '"' + (LRN.method === k ? ' selected' : '') + '>' + esc(WP.LEARN_METHODS[k].label) + '</option>'; }).join('') + '</select></label></div>' +
+      '<p class="lrn-say">Before the week of ' + esc(ODOO.weeks[sel]) + ' the engine had seen <b>' + sel + ' weeks</b>. ' +
+      (LRN.method === 'auto' ? (pick.checked ? 'It checked four ways of guessing against the last ' + pick.checked + ' week' + (pick.checked > 1 ? 's' : '') + ' it could and used <b>' + esc(WP.LEARN_METHODS[pick.method].label.toLowerCase()) + '</b>, which had been off by ' + Math.round(pick.err * 100) + '% a duka. ' : 'It could not check yet, so it used the middle of the last 4 weeks. ') : 'You chose <b>' + esc(WP.LEARN_METHODS[pick.method].label.toLowerCase()) + '</b>. ') +
+      'For ' + esc(u) + ' it guessed <b>' + KESk(wk.guess) + '</b>; the dukas sold <b>' + KESk(wk.sold) + '</b>, ' + Math.round(tot * 100) + '% ' + (wk.guess > wk.sold ? 'less' : 'more') + ' than it guessed' + '. One duka at a time it was off by ' + Math.round(wk.wape * 100) + '%.</p>';
+    h += '<div class="scroll"><table class="eng-t"><thead><tr><th>Way of guessing</th><th class="r">Off a duka, this week</th><th class="r">Off a duka, 4 weeks before</th><th class="r">Guess for ' + esc(u) + '</th></tr></thead><tbody>' +
+      Object.keys(WP.LEARN_METHODS).map(function (k) {
+        var w = WP.learnWeek(list, sel, k), n = 0, e = 0; for (var j = Math.max(WP.LEARN_MIN, sel - 4); j < sel; j++) { e += WP.learnWeek(list, j, k).wape; n++; }
+        return '<tr' + (k === pick.method ? ' class="lrn-on"' : '') + '><td>' + esc(WP.LEARN_METHODS[k].label) + (k === pick.method ? ' <span class="tag">used</span>' : '') + '</td><td class="r n">' + Math.round(w.wape * 100) + '%</td><td class="r n">' + (n ? Math.round(e / n * 100) + '%' : '–') + '</td><td class="r n">' + KESk(w.guess) + '</td></tr>';
+      }).join('') + '</tbody></table></div>' +
+      '<details class="how"><summary>What this tells us</summary><p>A single duka’s week swings a lot: one bulk order can double it. Guessing one duka is off by more than half most weeks, while the total for a region is much closer. So the engine should set each duka’s target from its own usual week, judge the week on the region’s total, and keep checking which way of guessing works as the season moves. Sales fell from about KES 40–60M a week in September to under KES 10M by late November, so any guess based on the past runs high while sales are falling.</p></details></div></section>';
+
+    // 2. day pattern
+    var shape = WP.learnShape(zs.filter(function (z) { return ODOO.z[z.id] && !ODOO.z[z.id].none; }).map(function (z) { return ODOO.z[z.id].h; })), asm = WP.assumedShape(), mxS = Math.max.apply(null, shape.concat(asm));
+    h += '<section class="sec">' + secHead('calendar', '2. The day pattern it learnt', 'Share of a week’s sales on each day, from the daily sales since ' + esc(ODOO.dailyFrom) + ', against what the prototype assumes.') + '<div class="panel"><div class="lrn-days">' +
+      DAYS.map(function (d, i) { return '<div class="ld"><div class="ld-bars"><span class="ld-l" style="height:' + Math.round(shape[i] / mxS * 100) + '%" title="Learnt ' + Math.round(shape[i] * 100) + '%"></span><span class="ld-a" style="height:' + Math.round(asm[i] / mxS * 100) + '%" title="Assumed ' + Math.round(asm[i] * 100) + '%"></span></div><b>' + Math.round(shape[i] * 100) + '%</b><small>' + esc(d) + '</small></div>'; }).join('') +
+      '</div><div class="lrn-key"><span class="k-sold">Learnt from Odoo</span><span class="k-ass">Assumed by the prototype</span></div><p class="sub">Monday brings the most and Saturday the least. The pace line below uses the learnt pattern, so a duka is not called behind on Monday for sales that usually come later in the week.</p></div></section>';
+
+    // 3. this week, scored by the engine
+    var d = lrnDay(), live = nW, cum = 0; for (var k = 0; k <= d; k++) cum += shape[k];
+    var p = { id: 'lrn', metric: 'dsales', mode: 'pct', target: LRN.pct, deadline: 5, weight: 100, weeks: 1, wkNo: 1, level: 'ta' };
+    var rows = [];
+    zs.forEach(function (z) {
+      var o = ODOO.z[z.id]; if (!o || o.none) return;
+      var guess = Math.max(0, WP.learnUsual(o.w, live, lrnMethod(list, live).method));
+      var da = (z.das || [])[0], shim = { id: 'lrn-' + z.id, daily: { dsales: o.d.slice() }, usual: { dsales: guess }, A0: {}, pool: {}, season: {}, groups: [] };
+      var c = WP.calcTA(shim, p, Math.max(0, d)), line = c.base * cum, sc = line > 0 ? Math.min(1, c.gain / line) : 1;
+      rows.push({ z: z, da: da, guess: guess, c: c, line: line, sc: sc, sofar: o.d[ODOO.today] || 0 });
+    });
+    rows.sort(function (a, b) { return a.sc - b.sc || a.c.gain - b.c.gain; });
+    var n = rows.length, cnt = { on: 0, slip: 0, behind: 0, critical: 0 }; rows.forEach(function (r) { cnt[statusFromScore(r.sc * 100)]++; });
+    var tGain = WP.sum(rows, function (r) { return r.c.gain; }), tLine = WP.sum(rows, function (r) { return r.line; }), tBase = WP.sum(rows, function (r) { return r.c.base; });
+    var dd = Math.max(0, d), dTxt = d < 0 ? 'no full day yet' : DAYS[0] + (dd ? '–' + DAYS[dd] : '');
+    h += '<section class="sec">' + secHead('target', '3. This week, scored by the engine', 'Week of ' + ODOO.weeks[live] + '. Each duka’s target is a share of its own usual week, as the engine learnt it; the engine’s own scoring does the rest.') + '<div class="panel">' +
+      '<div class="lrn-step"><label class="field"><span>Target, % of the duka’s usual week</span><input type="number" id="lrnPct" min="50" max="200" step="5" value="' + LRN.pct + '"></label><span class="sub">Try it: 100 asks for a usual week, 110 for a tenth more. Not saved.</span></div>' +
+      '<p class="lrn-say">' + esc(u) + ': ' + n + (n === 1 ? ' duka asked' : ' dukas asked') + ' for <b>' + KESk(tBase) + '</b> this week. By the end of ' + esc(DAYS_LONG[dd]) + ' they should have sold <b>' + KESk(tLine) + '</b> on the learnt day pattern; they sold <b>' + KESk(tGain) + '</b> (' + Math.round(tGain / Math.max(1, tLine) * 100) + '%). ' +
+      '<b>' + cnt.on + '</b> on track, ' + cnt.slip + ' slipping, ' + cnt.behind + ' behind, ' + cnt.critical + ' well behind.' + (ODOO.today > dd ? ' ' + esc(DAYS_LONG[ODOO.today]) + ' so far is shown but not scored until the day is over.' : '') + '</p>' +
+      '<div class="scroll lrn-tbl"><table class="eng-t"><thead><tr><th>Duka (zone) · assistant</th><th class="r">Usual week, learnt</th><th class="r">Target</th><th class="r">Sold ' + esc(dTxt) + '</th><th class="r">Pace line</th><th class="r">Score</th>' + (ODOO.today > dd ? '<th class="r">' + esc(DAYS[ODOO.today]) + ' so far</th>' : '') + '</tr></thead><tbody>' +
+      rows.map(function (r) { var s = statusFromScore(r.sc * 100);
+        return '<tr><td><b>' + esc(r.z.name) + '</b><div class="muted">' + esc(S.role === 'dir' || S.role === 'rm' ? DATA.byId[r.z.areaId].name + ' · ' : '') + esc(r.da ? r.da.name : '') + '</div></td><td class="r n">' + KES(r.guess) + '</td><td class="r n">' + KES(r.c.base) + '</td><td class="r n">' + KES(r.c.gain) + '</td><td class="r n">' + KES(r.line) + '</td><td class="r"><span class="bd-s ' + ST[s][1] + ' num">' + Math.round(r.sc * 100) + '</span></td>' + (ODOO.today > dd ? '<td class="r n muted">' + KES(r.sofar) + '</td>' : '') + '</tr>'; }).join('') +
+      '</tbody></table></div><details class="how"><summary>How is this worked out?</summary><p>The usual week is the engine’s guess for this week, made from the complete weeks before it with the way of guessing in step 1. The target is that times ' + LRN.pct + '%. It goes into the engine as a duka sales priority set as “% of the duka’s usual week” (the same option the RM now has on the duka set). The engine adds up what was sold Monday to the last full day; the pace line is the target times the share of a week those days usually bring (' + Math.round(cum * 100) + '%); the score is sold ÷ pace line, at most 100, with the usual bands. The assistant names are the prototype’s made-up names, not the real staff.</p></details></div></section>';
+    return h;
+  }
+  /* live refresh: the viewer's own Odoo connector, read only (read_group on paid POS orders); names never kept */
+  var lrnMcp = null;
+  function lrnInit() {
+    if (!ODOO || !window.claude || !window.claude.use) return;
+    window.claude.use('mcp').then(function (m) { if (!m) return; lrnMcp = m; LRN.live = { state: 'ready' }; if (S.tab === 'learn') render(); }).catch(function () {});
+  }
+  function lrnRefresh() {
+    if (!lrnMcp) return;
+    var mon = Date.UTC(2026, 8, 7) + (ODOO.weeks.length - 1) * 6048e5, from = new Date(mon - 3 * 36e5).toISOString().replace('T', ' ').slice(0, 19);
+    LRN.live = { state: 'busy' }; render();
+    lrnMcp.callTool('Odoo Sales', 'call', { model: 'pos.order', method: 'read_group', kwargs: { domain: [['date_order', '>=', from], ['company_id', '=', 33], ['state', 'in', ['paid', 'done', 'invoiced']]], fields: ['amount_total:sum'], groupby: ['shop_id', 'date_order:day'], lazy: false, context: { tz: 'Africa/Nairobi' } } }, { cache: false })
+      .then(function (res) {
+        var rows = res && res.payload; if (!Array.isArray(rows)) throw { code: 'shape' };
+        var norm = function (s) { return String(s).toUpperCase().replace(/^DUKA[- ]+/, '').replace(/[^A-Z0-9]/g, ''); }, zmap = {};
+        DATA.regions.forEach(function (r) { allZones(r).forEach(function (z) { zmap[norm(z.name)] = z.id; }); });
+        var fresh = {}, maxD = -1;
+        rows.forEach(function (r) {
+          var shop = r.shop_id && r.shop_id[1], zid = shop && /^DUKA/i.test(shop) ? zmap[norm(shop)] : null; // the shop name is used here and dropped
+          if (!zid || typeof r.amount_total !== 'number') return;
+          var di = Math.round((Date.parse(String(r['date_order:day']) + ' UTC') - mon) / 864e5); if (!(di >= 0 && di < 7)) return;
+          maxD = Math.max(maxD, di); var a = fresh[zid] = fresh[zid] || [0, 0, 0, 0, 0, 0]; a[Math.min(di, 5)] += r.amount_total;
+        });
+        Object.keys(ODOO.z).forEach(function (id) { var a = fresh[id] || [0, 0, 0, 0, 0, 0]; ODOO.z[id].d = a.map(Math.round); if (fresh[id]) delete ODOO.z[id].none; });
+        var now = new Date(); ODOO.asOf = now.toISOString(); if (maxD >= 0) ODOO.today = Math.min(5, maxD);
+        LRN.live = { state: 'done', at: String((now.getUTCHours() + 3) % 24).padStart(2, '0') + ':' + String(now.getUTCMinutes()).padStart(2, '0') };
+        toast('This week’s duka sales refreshed from Odoo.'); render();
+      })
+      .catch(function (e) {
+        var c = e && e.code, msg = c === 'server_not_connected' || c === 'selection_required' ? 'Add the Odoo connector in claude.ai Settings → Connectors to refresh. The figures above are the snapshot.'
+          : c === 'needs_reauth' ? 'Reconnect Odoo in claude.ai Settings → Connectors.' : c === 'not_in_manifest' || c === 'approval_required' || c === 'not_granted' ? 'Odoo was not allowed for this page. The figures above are the snapshot.'
+          : c === 'blocked_by_policy' ? 'Your organisation does not allow this page to read Odoo.' : c === 'server_unavailable' ? 'Odoo did not answer just now. Try again in a minute.' : 'Odoo could not be read just now. The figures above are the snapshot.';
+        LRN.live = { state: 'error', msg: msg }; render();
+      });
+  }
+
+  var VIEWS = { learn: viewLearn, summary: viewSummary, visits: viewVisits, engine: viewEngine, team: viewFlags, home: viewHome, overview: viewOverview, priorities: viewPrioMerged, cascade: viewCascade, review: viewReview, trend: viewTrend, accept: viewAccept, teamOld: viewTeam, week: viewWeek, data: function () { return viewData() + resetHTML(); } };
 
 
   /* ---------- saving: shared state in the page's database (on claude.ai only) ----------
@@ -5139,7 +5347,7 @@ body::before { background: var(--bg); }
     }
     return h + '</div>';
   }
-  var PROMOTE = ['summary', 'visits', 'engine', 'review', 'trend', 'cascade', 'week', 'overview', 'data'];
+  var PROMOTE = ['summary', 'visits', 'engine', 'learn', 'review', 'trend', 'cascade', 'week', 'overview', 'data'];
   /* show as many extra views in the bar as fit; the rest stay under More (and phones keep the short bar) */
   function fitTabs() {
     var bar = document.querySelector('#tabs .tgb'); if (!bar) return;
@@ -5186,6 +5394,7 @@ body::before { background: var(--bg); }
 
   var VHEAD = { visits: ['pin', 'Track', 'Field visits as the TAs reported them: where each one happened (GPS) and what was found. Reports before today are made up.'],
     summary: ['msg', 'Track', 'The morning message, drafted from the data: the day’s average, the top TAs and zones, the target and the how-to lines. All figures are made up.'],
+    learn: ['trend', 'Track', 'Real duka sales from Odoo, names removed: how the engine learns each duka’s usual week, checks its guesses, and scores this week.'],
     engine: ['cog', 'Track', 'One priority, followed from each TA’s numbers to their week’s plan and up to the region. All figures are made up.'],
     priorities: ['target', 'Plan', 'Set the week’s priorities, accept them or adjust the weights.'],
     team: ['check', 'Act', 'Actions your TAs and Duka Assistants say they cannot do as planned, with their reasons.'],
@@ -5211,7 +5420,7 @@ body::before { background: var(--bg); }
     $('wkSel').value = String(S.wk); $('dayCtl').hidden = S.wk !== 1; $('daySel').value = String(S.day);
     $('path').innerHTML = S.role === 'dir' ? '<span class="crumb"><small>Country</small><b aria-current="page">All regions</b></span>' : pathHTML();
     $('tabs').innerHTML = tabsHTML(); fitTabs(); requestAnimationFrame(fitTabs);
-    $('view').innerHTML = viewHead() + ((S.wk !== 1 && S.tab !== 'priorities' && S.tab !== 'data' && S.tab !== 'home') ? offWeek() : VIEWS[S.tab]());
+    $('view').innerHTML = viewHead() + ((S.wk !== 1 && S.tab !== 'priorities' && S.tab !== 'data' && S.tab !== 'home' && S.tab !== 'learn') ? offWeek() : VIEWS[S.tab]());
     try { history.replaceState(null, '', '#' + S.tab); } catch (e) { /* hash is a convenience only */ }
   }
 
@@ -5247,8 +5456,8 @@ body::before { background: var(--bg); }
 
   /* a sensible starting number when the RM switches between a percentage and a number */
   function modeTarget(k, md) {
-    if (md === 'num') return { sales: 250000, clients: 30, groups: 5, scoped: 8, repaid: 300000, glcalls: 12, contact: 5, duka: 4 }[k] || defaultTarget(k);
-    return { glcalls: 50, duka: 100, hvc: 100 }[k] || defaultTarget(k);
+    if (md === 'num') return { sales: 250000, clients: 30, groups: 5, scoped: 8, repaid: 300000, glcalls: 12, contact: 5, duka: 4, dsales: 150000 }[k] || defaultTarget(k);
+    return { glcalls: 50, duka: 100, hvc: 100, dsales: 110 }[k] || defaultTarget(k);
   }
   function defaultTarget(k) { return { sales: 10, trees: 12, aggr: 35, contact: 100, clients: 8, groups: 8, scoped: 70, repaid: 66, hvc: 20, training: 3, glcalls: 10, duka: 10, dsales: 150000, tms: 18, invvar: 5, expiry: 6 }[k]; }
 
@@ -5269,6 +5478,8 @@ body::before { background: var(--bg); }
     if (act === 'goWeek') return setTab('week');
     if (act === 'prio') { S.prio = b.dataset.id; return render(); }
     if (act === 'engReset') { S.eng = null; return render(); }
+    if (act === 'lrnWk') { var nW0 = lrnNW(), cur0 = LRN.wk == null || LRN.wk >= nW0 ? nW0 - 1 : LRN.wk; LRN.wk = Math.max(WP.LEARN_MIN + 1, Math.min(nW0 - 1, cur0 + (+b.dataset.d))); return render(); }
+    if (act === 'lrnRefresh') return lrnRefresh();
     if (act === 'toggle') { var id = b.dataset.id, def = id === S.region || id.indexOf('-a') > -1 && id.indexOf('-z') < 0 || (S.role === 'zs' && id === sZone().id); S.open[id] = !isOpen(id, def); return render(); }
     if (act === 'expandAll') { allZones(region()).forEach(function (z) { S.open[z.id] = true; S.open[z.areaId] = true; }); S.open[S.region] = true; return render(); }
     if (act === 'collapseAll') { allZones(region()).forEach(function (z) { S.open[z.id] = false; S.open[z.areaId] = true; }); return render(); }
@@ -5583,6 +5794,8 @@ body::before { background: var(--bg); }
       return render();
     }
     if (t.id === 'engZone') { S.engZone = t.value; return render(); }
+    if (t.id === 'lrnMethod') { LRN.method = t.value; return render(); }
+    if (t.id === 'lrnPct') { var lp = parseFloat(t.value); if (!isNaN(lp)) LRN.pct = Math.max(50, Math.min(200, lp)); return render(); }
     if (t.id === 'engW' || t.id === 'engT') {
       var ep = S.prio && pById(S.prio).id === S.prio ? S.prio : prios()[0].id, cur = S.eng && S.eng.pid === ep && S.eng.reg === S.region ? S.eng : { pid: ep, reg: S.region, wk: S.wk, w: null, t: null };
       var val = parseFloat(t.value); if (isNaN(val)) return;
@@ -5672,6 +5885,7 @@ body::before { background: var(--bg); }
     window.addEventListener('hashchange', function () { var x = (location.hash || '').replace('#', ''); if (VIEWS[x] && x !== S.tab) { S.tab = x; render(); } });
     render();
     connectSave();
+    lrnInit();
   }
   window.__WP = { S: S, DATA: DATA, render: render, setTab: setTab };
   init();

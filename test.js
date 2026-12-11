@@ -310,5 +310,13 @@ ok(Math.abs(d2.plan.items[0].budget - res.rows.find(r => r.ta.name === 'Doreen A
   ok(rh.plan.items.find(i => i.pid === 's').short > 0 && rh.plan.items.find(i => i.pid === 'h').short === 0, 'a week too short: the heavy priority is cut, the smaller ones still fit');
 }
 
+// engine learning: guesses come only from weeks before, the picked method is the closest one checked, usual is a % base
+{ const L = [[10, 10, 10, 10, 10, 10], [0, 20, 0, 20, 0, 20]];
+  ok(WP.learnUsual(L[0], 4, 'med4') === 10 && WP.learnUsual(L[1], 3, 'last') === 0, 'learning: a guess reads only the weeks before it');
+  const p = WP.learnPick(L, 6); ok(p.checked === 2 && Object.keys(WP.LEARN_METHODS).every(k => { let e = 0; for (let j = 4; j < 6; j++) e += WP.learnWeek(L, j, k).wape; return e / 2 >= p.err - 1e-9; }), 'learning: the engine uses the way of guessing that has been closest (' + p.method + ')');
+  const sh = WP.learnShape([[2, 1, 1, 1, 1, 0]]); ok(Math.abs(sh.reduce((a, b) => a + b, 0) - 1) < 1e-9 && sh[0] === 2 / 6, 'learning: the day pattern is each day\'s share of the week');
+  const da = data.das[0], c = WP.calcTA(da, { id: 'u', metric: 'dsales', mode: 'pct', target: 110, deadline: 5, weight: 100 }, 5);
+  ok(da.usual.dsales > 0 && Math.abs(c.base - Math.ceil(1.1 * da.usual.dsales)) <= 1, 'duka sales as % of the duka\'s usual week reads o.usual'); }
+
 console.log(fails ? '\n' + fails + ' FAILED' : '\nall passed');
 process.exit(fails ? 1 : 0);

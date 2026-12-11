@@ -28,7 +28,7 @@
     aggr:     { label: 'Produce aggregated',       unit: 'bags',    kind: 'count',  hrs: 0.3,       mean: 7.5 },
     contact:  { label: 'Groups not contacted lately', unit: 'groups', kind: 'rule',  hrs: 0.75,      mean: 0, of: 'flagged', rule: 'Reach every group nobody has contacted for this many days or more' },
     // Duka Assistants: a separate workforce selling for cash at the dukas (TAs sell on credit and do extension)
-    dsales:   { label: 'Duka cash sales',          unit: 'KES',        kind: 'count', hrs: 1 / 25000, mean: 38000, owner: 'DA' },
+    dsales:   { label: 'Duka cash sales',          unit: 'KES',        kind: 'count', hrs: 1 / 25000, mean: 38000, owner: 'DA', of: 'usual' },
     tms:      { label: 'TMS validations',          unit: 'validations', kind: 'count', hrs: 0.4,      mean: 4.2,   owner: 'DA' },
     invvar:   { label: 'Inventory variances resolved', unit: 'variances', kind: 'count', hrs: 1.25,  mean: 1.1,   owner: 'DA' },
     expiry:   { label: 'Seed expiry risks cleared', unit: 'SKUs',      kind: 'count', hrs: 0.75,      mean: 1.4,   owner: 'DA' },
@@ -59,7 +59,8 @@
     flagged:{ label: 'of the groups the rule flags', short: 'flagged groups' },
     gls:    { label: 'of their group leaders', short: 'group leaders (25 each)' },
     hvcs:   { label: 'of their HVC clients', short: 'HVC clients' },
-    dukas:  { label: 'of their dukas', short: 'dukas (6 each)' }
+    dukas:  { label: 'of their dukas', short: 'dukas (6 each)' },
+    usual:  { label: 'of the duka’s usual week', short: 'usual week (learnt from sales)' }
   };
   function modeOf(p) { var m = METRICS[p.metric]; if (!m.of) return 'num'; return p.mode || (m.kind === 'count' ? 'num' : 'pct'); }
   /* the kind the engine works the priority as: a % of the season target is a trajectory, a % of a list is a share,
@@ -414,7 +415,8 @@
           }
           dd[mk] = arr; a0[mk] = 0;
         });
-        var o = { id: id, name: personName(), role: 'DA', regionId: rg.id, areaId: ar.id, zoneId: zn.id, territory: null, f: f, season: {}, due: 0, A0: a0, pool: {}, daily: dd, groups: [], dukas: [] };
+        var usual = {}; Object.keys(dd).forEach(function (mk) { usual[mk] = Math.round(dd[mk].reduce(function (a, b) { return a + b; }, 0) * clip(1 + 0.12 * gauss('du|' + id + '|' + mk), 0.7, 1.3)); });
+        var o = { usual: usual, id: id, name: personName(), role: 'DA', regionId: rg.id, areaId: ar.id, zoneId: zn.id, territory: null, f: f, season: {}, due: 0, A0: a0, pool: {}, daily: dd, groups: [], dukas: [] };
         var dk = ['Agrovet', 'Farm Shop', 'Stores', 'Duka', 'Agro Centre', 'Traders'];
         for (var j = 0; j < 6; j++) { var vv = village(); o.dukas.push({ name: vv + ' ' + dk[(j + k) % dk.length], village: vv }); }
         o.patch = o.dukas[0].village + ' to ' + o.dukas[5].village;
@@ -445,6 +447,7 @@
     if (of === 'hvcs') return o.hvcClients || 0;
     if (of === 'gls') return (o.groups || []).length;
     if (of === 'dukas') return (o.dukas || []).length;
+    if (of === 'usual') return (o.usual && o.usual[p.metric]) || 0;
     if (of === 'flagged') return flaggedGroups(o, p).length;
     return null;
   }
@@ -1237,6 +1240,42 @@
     H2: { label: 'H2 2026', long: 'July to December 2026', end: '31 Dec 2026', weeks: 26, before: 19 },
     Y:  { label: '2026', long: 'January to December 2026', end: '31 Dec 2026', weeks: 52, before: 45 }
   };
+  /* ---------- learning from real sales (Odoo duka sales, de-identified) ----------
+     The engine guesses each duka's usual week from the weeks it has seen, checks every way of guessing against the
+     weeks that followed, and uses the one that has been closest. Nothing here is made up: it reads what it is given. */
+  var LEARN_METHODS = {
+    last: { label: 'Last week', fn: function (h) { return h[h.length - 1]; } },
+    med4: { label: 'Middle of the last 4 weeks', fn: function (h) { var s = h.slice(-4).sort(function (a, b) { return a - b; }), n = s.length; return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; } },
+    avg4: { label: 'Average of the last 4 weeks', fn: function (h) { var s = h.slice(-4); return sum(s, function (x) { return x; }) / s.length; } },
+    ewm:  { label: 'Recent weeks count more', fn: function (h) { var f = h[0]; for (var i = 1; i < h.length; i++) f = 0.5 * h[i] + 0.5 * f; return f; } }
+  };
+  var LEARN_MIN = 4; // weeks seen before the engine guesses
+  function learnUsual(series, i, method) { var h = series.slice(0, i); return h.length ? LEARN_METHODS[method].fn(h) : 0; }
+  /* how close each way of guessing was in week i: WAPE = sum |guess - sold| / sum sold, over the dukas given */
+  function learnWeek(list, i, method) {
+    var f = 0, a = 0, e = 0;
+    list.forEach(function (s) { var g = learnUsual(s, i, method), x = s[i]; f += g; a += x; e += Math.abs(g - x); });
+    return { guess: f, sold: a, wape: a > 0 ? e / a : 0 };
+  }
+  /* the method the engine would pick before week i: lowest error over the (up to 4) weeks before it that it could check */
+  function learnPick(list, i) {
+    var best = null;
+    Object.keys(LEARN_METHODS).forEach(function (k) {
+      var n = 0, err = 0;
+      for (var j = Math.max(LEARN_MIN, i - 4); j < i; j++) { err += learnWeek(list, j, k).wape; n++; }
+      var sc = n ? err / n : Infinity;
+      if (!best || sc < best.err) best = { method: k, err: sc, checked: n };
+    });
+    return best;
+  }
+  /* the share of a week each day brings, learnt from daily sales (Mon..Sat); the engine assumes DAYF otherwise */
+  function learnShape(dailyList) {
+    var t = [0, 0, 0, 0, 0, 0]; dailyList.forEach(function (d) { for (var i = 0; i < 6; i++) t[i] += d[i] || 0; });
+    var all = t[0] + t[1] + t[2] + t[3] + t[4] + t[5];
+    return all > 0 ? t.map(function (x) { return x / all; }) : DAYF.map(function (x) { return x / 5.4; });
+  }
+  function assumedShape() { return DAYF.map(function (x) { return x / 5.4; }); }
+
   var GOAL_OF = { season: 1, due: 1, gls: 1, dukas: 1 }; // data sets a goal can be split by (the contact rule is weekly only)
   function goalBaseOf(o, m) {
     var of = METRICS[m].of;
@@ -1302,6 +1341,7 @@
     DAYS: DAYS, DAY_DATES: DAY_DATES, DAY_CAP: DAY_CAP, WEEK_HOURS: WEEK_HOURS, METRICS: METRICS, PILLARS: PILLARS, pillarOf: pillarOf, pillarOfP: pillarOfP, blockText: blockText, ownedByDA: ownedByDA, defaultDukaPriorities: defaultDukaPriorities, daRowsFor: daRowsFor, KIND_LABEL: KIND_LABEL, defaultMusts: defaultMusts, BASES: BASES, modeOf: modeOf, kindOf: kindOf,
     REGION_DEFS: REGION_DEFS, generateData: generateData, defaultPriorities: defaultPriorities,
     calcTA: calcTA, computeRegion: computeRegion, aggregate: aggregate, focusOf: focusOf, reviewUnit: reviewUnit, history: history, histUnit: histUnit, weekCheck: weekCheck, normCheck: normCheck,
+    LEARN_METHODS: LEARN_METHODS, LEARN_MIN: LEARN_MIN, learnUsual: learnUsual, learnWeek: learnWeek, learnPick: learnPick, learnShape: learnShape, assumedShape: assumedShape,
     allocateZone: allocateZone, planTA: planTA, PERIODS: PERIODS, defaultGoals: defaultGoals, goalUnit: goalUnit, goalScore: goalScore, goalMode: goalMode, goalBaseOf: goalBaseOf, GOAL_OF: GOAL_OF, TRAVEL_H: TRAVEL_H, paceAt: paceAt, sum: sum,
     hashRng: hashRng, typeOf: typeOf, levelOf: levelOf, weeksOf: weeksOf, wkNoOf: wkNoOf, pacePeriod: pacePeriod, splitOf: splitOf, unitTarget: unitTarget, unitsAt: unitsAt, tasOf: tasOf, kidsOf: kidsOf, dataOf: dataOf, hoursPerUnit: hoursPerUnit, paceWords: paceWords, LEVELS: LEVELS, STRETCH: STRETCH
   };

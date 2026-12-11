@@ -1122,3 +1122,37 @@ body::before { background: var(--bg); }
 .vq-list .vq-opts { flex-basis: 100%; }
 .vcfg summary .sub { margin-left: 8px; }
 .pe-s select[data-f="visit"], .pe-s select[data-mf="visit"] { max-width: 100%; min-width: 0; }
+
+/* Engine learning (real duka sales from Odoo, names removed) */
+.lrn-src p + p { margin-top: 6px; }
+.lrn-live { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.lrn-chart { width: 100%; max-width: 760px; height: auto; display: block; }
+.lrn-chart text { font-size: 11px; fill: var(--ink-2); font-family: inherit; }
+.lrn-chart .g { stroke: var(--line-2); stroke-width: 1; }
+.lrn-chart .sel { stroke: var(--ink-2); stroke-width: 1; stroke-dasharray: 3 3; }
+.lrn-chart .sold { fill: none; stroke: var(--t-green-dark); stroke-width: 2.5; }
+.lrn-chart .guess { fill: none; stroke: #c98a00; stroke-width: 2; stroke-dasharray: 6 4; }
+.lrn-chart .sold-d { fill: var(--t-green-dark); }
+.lrn-chart .guess-d { fill: #c98a00; }
+.lrn-key { display: flex; flex-wrap: wrap; gap: 16px; font-size: 13px; color: var(--ink-2); margin: 6px 0 10px; }
+.lrn-key span::before { content: ''; display: inline-block; width: 14px; height: 4px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+.lrn-key .k-sold::before { background: var(--t-green-dark); }
+.lrn-key .k-guess::before { background: #c98a00; }
+.lrn-key .k-ass::before { background: var(--line-2); }
+.lrn-step { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 6px 0 10px; }
+.lrn-step > b { align-self: center; min-width: 120px; text-align: center; }
+.lrn-say { margin: 8px 0 12px; line-height: 1.5; }
+.eng-t tr.lrn-on td { background: var(--surface-2); }
+.lrn-days { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; max-width: 520px; }
+.ld { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 13px; }
+.ld-bars { height: 110px; width: 100%; display: flex; align-items: flex-end; justify-content: center; gap: 4px; }
+.ld-bars span { width: 16px; border-radius: 3px 3px 0 0; }
+.ld-l { background: var(--t-green-dark); }
+.ld-a { background: var(--line-2); }
+.ld small { color: var(--ink-2); }
+.lrn-tbl { max-height: 560px; overflow: auto; }
+.lrn-tbl thead th { position: sticky; top: 0; z-index: 1; }
+details.how { margin-top: 12px; border-top: 1px solid var(--line-2); padding-top: 8px; }
+details.how > summary { cursor: pointer; font-weight: 700; color: var(--t-green-dark); min-height: 36px; display: flex; align-items: center; }
+details.how p { margin: 6px 0 0; line-height: 1.5; color: var(--ink-2); }
+.tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 10px; background: var(--t-green-20); color: var(--t-green-dark); margin-left: 4px; }
