@@ -1,3 +1,4 @@
 work-planning.artifact.html
 node_modules/
 src/odoo-data.js
+src/cal-data.js

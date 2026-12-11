@@ -1276,6 +1276,45 @@
   }
   function assumedShape() { return DAYF.map(function (x) { return x / 5.4; }); }
 
+  /* ---------- the Asili Program Calendar (Google Sheet "Asili Program Calendar 2027", tabs Calendar A and B) ----------
+     parseCal reads a tab's cells as Sheets returns them: rows of [_, Activity, Description, Type, Lead, AC, ZS, TA, DA, E&A,
+     Start, End, Weeks, Status]. The Lead column holds staff names and is never read (only 'HQ' is kept). Rows without
+     dates (the Stawi Station practices) are counted, not placed. Key checkpoints become one-day items. */
+  var CAL_BUCKET = { 'Enrollment': 'enrolment', 'Dukas': 'duka', 'Stawi Stations': 'trees', 'Repayment': 'repayment', 'Extension': 'extension', 'Aggregation': 'aggregation', 'Marketing': null, 'People & Performance': null, 'Season': null };
+  var MON3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function calDate(txt, year, endOfMonth) {
+    var m = /^\s*([A-Z][a-z]{2})[a-z]*\.?\s*(\d{1,2})?\s*$/.exec(String(txt || '')); if (!m) return null;
+    var mo = MON3.indexOf(m[1]); if (mo < 0) return null;
+    var d = m[2] ? +m[2] : endOfMonth ? new Date(Date.UTC(year, mo + 1, 0)).getUTCDate() : 1;
+    return year + '-' + String(mo + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+  }
+  function parseCal(values, cal, year) {
+    var rows = values || [], bucket = 'Season', items = [], undated = 0, ROLES = ['AC', 'ZS', 'TA', 'DA', 'E&A'];
+    var head = rows.length && rows[0] && rows[0][2] ? /(20\d\d)/.exec(rows[0][2]) : null; year = year || (head ? +head[1] : 2027);
+    rows.forEach(function (r) {
+      var t = String((r && r[1]) || '').trim(); if (!t || t === 'Activity' || t === 'Roles' || t === 'Status' || /^Calendar [AB]$/.test(t)) return;
+      var sec = /^\d+\.\s+(.+)$/.exec(t); if (sec) { bucket = sec[1].trim(); return; }
+      if (t === 'Season overview and team rhythm') { bucket = 'Season'; return; }
+      if (t === 'Key checkpoints') {
+        String(r[2] || '').replace(/\.$/, '').split(';').forEach(function (part) {
+          var m = /^\s*([A-Z][a-z]{2}(?:\s+\d{1,2})?)\s+(.+)$/.exec(part); if (!m) return;
+          var d = calDate(m[1], year); if (d) items.push({ cal: cal, bucket: 'Season', pillar: null, title: m[2].charAt(0).toUpperCase() + m[2].slice(1), desc: '', type: 'Checkpoint', roles: [], hq: false, start: d, end: d, status: 'Draft' });
+        });
+        return;
+      }
+      var st = calDate(r[10], year), en = calDate(r[11], year, true);
+      if (!st || !en) { if (r[3] && bucket !== 'Season') undated++; return; }
+      items.push({ cal: cal, bucket: bucket, pillar: CAL_BUCKET.hasOwnProperty(bucket) ? CAL_BUCKET[bucket] : null, title: t, desc: String(r[2] || ''), type: String(r[3] || 'Activity'),
+        roles: ROLES.filter(function (x, i) { return String(r[5 + i]).toUpperCase() === 'TRUE'; }), hq: String(r[4] || '').trim() === 'HQ', start: st, end: en < st ? st : en, status: String(r[13] || 'Draft') });
+    });
+    return { cal: cal, year: year, items: items, undated: undated };
+  }
+  /* the items that touch the week starting on Monday mon ('YYYY-MM-DD'), Monday to Sunday */
+  function calWeek(items, mon) {
+    var a = Date.parse(mon + 'T00:00:00Z'), b = a + 6 * 864e5;
+    return (items || []).filter(function (it) { return Date.parse(it.start + 'T00:00:00Z') <= b && Date.parse(it.end + 'T00:00:00Z') >= a; });
+  }
+
   var GOAL_OF = { season: 1, due: 1, gls: 1, dukas: 1 }; // data sets a goal can be split by (the contact rule is weekly only)
   function goalBaseOf(o, m) {
     var of = METRICS[m].of;
@@ -1341,6 +1380,7 @@
     DAYS: DAYS, DAY_DATES: DAY_DATES, DAY_CAP: DAY_CAP, WEEK_HOURS: WEEK_HOURS, METRICS: METRICS, PILLARS: PILLARS, pillarOf: pillarOf, pillarOfP: pillarOfP, blockText: blockText, ownedByDA: ownedByDA, defaultDukaPriorities: defaultDukaPriorities, daRowsFor: daRowsFor, KIND_LABEL: KIND_LABEL, defaultMusts: defaultMusts, BASES: BASES, modeOf: modeOf, kindOf: kindOf,
     REGION_DEFS: REGION_DEFS, generateData: generateData, defaultPriorities: defaultPriorities,
     calcTA: calcTA, computeRegion: computeRegion, aggregate: aggregate, focusOf: focusOf, reviewUnit: reviewUnit, history: history, histUnit: histUnit, weekCheck: weekCheck, normCheck: normCheck,
+    parseCal: parseCal, calWeek: calWeek, CAL_BUCKET: CAL_BUCKET,
     LEARN_METHODS: LEARN_METHODS, LEARN_MIN: LEARN_MIN, learnUsual: learnUsual, learnWeek: learnWeek, learnPick: learnPick, learnShape: learnShape, assumedShape: assumedShape,
     allocateZone: allocateZone, planTA: planTA, PERIODS: PERIODS, defaultGoals: defaultGoals, goalUnit: goalUnit, goalScore: goalScore, goalMode: goalMode, goalBaseOf: goalBaseOf, GOAL_OF: GOAL_OF, TRAVEL_H: TRAVEL_H, paceAt: paceAt, sum: sum,
     hashRng: hashRng, typeOf: typeOf, levelOf: levelOf, weeksOf: weeksOf, wkNoOf: wkNoOf, pacePeriod: pacePeriod, splitOf: splitOf, unitTarget: unitTarget, unitsAt: unitsAt, tasOf: tasOf, kidsOf: kidsOf, dataOf: dataOf, hoursPerUnit: hoursPerUnit, paceWords: paceWords, LEVELS: LEVELS, STRETCH: STRETCH

@@ -1156,3 +1156,42 @@ details.how { margin-top: 12px; border-top: 1px solid var(--line-2); padding-top
 details.how > summary { cursor: pointer; font-weight: 700; color: var(--t-green-dark); min-height: 36px; display: flex; align-items: center; }
 details.how p { margin: 6px 0 0; line-height: 1.5; color: var(--ink-2); }
 .tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 10px; background: var(--t-green-20); color: var(--t-green-dark); margin-left: 4px; }
+
+/* The year, week by week, and the Asili Program Calendar */
+.yr-legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; color: var(--ink-2); margin: 0 0 10px; }
+.yr-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.yr { display: grid; grid-template-columns: repeat(auto-fill, minmax(236px, 1fr)); gap: 10px; max-height: 420px; overflow: auto; padding: 2px; }
+.yr-m { border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px 10px; background: var(--surface); }
+.yr-m h3 { font-size: 13px; font-weight: 700; color: var(--t-green-dark); margin: 0 0 6px; }
+.yr-w { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
+.yw { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 52px; padding: 4px 2px 8px; border: 1px solid var(--line-2); border-radius: 9px; background: #fff; cursor: pointer; font: inherit; color: var(--ink); }
+.yw small { font-size: 10px; color: var(--ink-3); font-weight: 700; letter-spacing: .02em; }
+.yw b { font-family: var(--font-head); font-size: 16px; line-height: 1; }
+.yw:hover { border-color: var(--t-green); }
+.yw[aria-current="true"] { border-color: var(--t-green); box-shadow: inset 0 0 0 2px var(--t-green); background: var(--t-green-20); }
+.yd { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.yw .yd { position: absolute; bottom: 4px; left: 50%; margin-left: -4px; width: 6px; height: 6px; }
+.yd.c-none { color: var(--line); }
+.ym { position: absolute; top: 2px; left: 4px; font-size: 9px; color: #c0392b; }
+.yn { position: absolute; top: 2px; right: 4px; font-size: 10px; font-weight: 700; color: var(--ink-2); }
+.yr-sel { margin-top: 8px; }
+.calwk .panel { padding-top: 14px; }
+.ci-h { font-size: 15px; margin: 14px 0 6px; color: var(--t-green-dark); }
+.ci-h:first-child { margin-top: 0; }
+.ci-l { list-style: none; margin: 0; padding: 0; }
+.ci { display: flex; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line-2); }
+.ci:last-child { border-bottom: 0; }
+.ci-ic { flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--t-green-20); color: var(--t-green-dark); display: inline-flex; align-items: center; justify-content: center; }
+.ci-ic svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.ci-mark .ci-ic { background: #fbe3df; color: #c0392b; }
+.ci-b { flex: 1; min-width: 0; }
+.ci-m { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; font-size: 13px; color: var(--ink-2); margin-top: 3px; }
+.ci-r { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+.rl { font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 6px; background: var(--surface-2); color: var(--ink); }
+.ci-d summary { cursor: pointer; font-size: 13px; color: var(--t-green-dark); margin-top: 4px; min-height: 28px; display: flex; align-items: center; }
+.ci-d p { font-size: 14px; color: var(--ink-2); margin: 2px 0 0; }
+.ci-a { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.cal-ab { font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 6px; background: #fff3d6; color: #7a5a00; margin-left: 4px; }
+.cal-src { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.cal-pick { margin-top: 8px; max-width: 320px; }
+@media (max-width: 720px) { .yr { max-height: 340px; grid-template-columns: 1fr; } .yw { min-height: 46px; } }

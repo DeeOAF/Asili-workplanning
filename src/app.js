@@ -4,7 +4,7 @@
   var DATA = WP.generateData();
   var sum = WP.sum;
 
-  var S = { role: 'rm', sArea: null, sZone: null, sTa: null, sDa: null, at: null, showWk: false, tab: 'home', region: 'mkc', day: 2, prio: null, zone: null, ta: null, open: {}, prios: {}, uid: 10, wk: 1, acc: {}, accRole: 'zs', accArea: null, accEdit: null, accErr: {}, tu: null, tlevel: 'area', rvArea: null, rvZone: null, wkPrios: {}, wkDprios: {}, wkPub: {}, wkPubSnap: {}, wkExc: {}, fixedHrs: {}, moveMin: {}, support: {}, done: {}, acts: {}, closed: {}, musts: {}, wkMusts: {}, mustSt: {}, splits: {}, splitBy: {}, visits: {}, vcfg: {}, vqEdit: null, vDraft: {}, vGps: {}, vForm: null, sumP: null, sumNote: '', toast: null, plans: {}, edit: false, editTa: null, whatif: null, level: 'region', err: {} };
+  var S = { role: 'rm', sArea: null, sZone: null, sTa: null, sDa: null, at: null, showWk: false, tab: 'home', region: 'mkc', day: 2, prio: null, zone: null, ta: null, open: {}, prios: {}, uid: 10, wk: 1, acc: {}, accRole: 'zs', accArea: null, accEdit: null, accErr: {}, tu: null, tlevel: 'area', rvArea: null, rvZone: null, wkPrios: {}, wkDprios: {}, wkPub: {}, wkPubSnap: {}, wkExc: {}, fixedHrs: {}, moveMin: {}, support: {}, done: {}, acts: {}, closed: {}, musts: {}, wkMusts: {}, mustSt: {}, splits: {}, splitBy: {}, visits: {}, vcfg: {}, calOf: {}, vqEdit: null, vDraft: {}, vGps: {}, vForm: null, sumP: null, sumNote: '', toast: null, plans: {}, edit: false, editTa: null, whatif: null, level: 'region', err: {} };
   S.dprios = {};
   S.goals = WP.defaultGoals();
   DATA.regions.forEach(function (r) { S.prios[r.id] = WP.defaultPriorities(r.id); S.dprios[r.id] = WP.defaultDukaPriorities(r.id); });
@@ -116,7 +116,17 @@
     return u;
   }
   /* the week calendar: 0 closed (no data held), 1 last week with results (the live data), 2 this week, 3+ upcoming */
-  var WEEKS = [['2 Nov', '7 Nov', 'week before last'], ['9 Nov', '14 Nov', 'last week'], ['16 Nov', '21 Nov', 'this week'], ['23 Nov', '28 Nov', 'next week'], ['30 Nov', '5 Dec', 'in 2 weeks'], ['7 Dec', '12 Dec', 'in 3 weeks'], ['14 Dec', '19 Dec', 'in 4 weeks'], ['21 Dec', '26 Dec', 'in 5 weeks']];
+  /* the planning calendar: every week from 2 Nov 2026 to the end of 2027, Monday to Saturday: [from, to, label, Monday ISO, ISO week, year] */
+  var WEEKS = (function () {
+    var o = [], m0 = Date.UTC(2026, 10, 2), MS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    function dm(t) { var d = new Date(t); return d.getUTCDate() + ' ' + MS[d.getUTCMonth()]; }
+    function isoWk(t) { var d = new Date(t + 3 * 864e5), y = d.getUTCFullYear(), j4 = Date.UTC(y, 0, 4), w1 = j4 - ((new Date(j4).getUTCDay() + 6) % 7) * 864e5; return [1 + Math.round((t - w1) / 6048e5), y]; }
+    for (var i = 0; m0 + i * 6048e5 <= Date.UTC(2027, 11, 27); i++) {
+      var t = m0 + i * 6048e5, iw = isoWk(t);
+      o.push([dm(t), dm(t + 5 * 864e5), i === 0 ? 'week before last' : i === 1 ? 'last week' : i === 2 ? 'this week' : i === 3 ? 'next week' : 'in ' + (i - 2) + ' weeks', new Date(t).toISOString().slice(0, 10), iw[0], iw[1]]);
+    }
+    return o;
+  })();
   function wkKey(i) { return S.region + '|' + (i == null ? S.wk : i); }
   function planWeek(i) { return (i == null ? S.wk : i) >= 2; }
   function wkStarted(i) { return !!S.wkPrios[wkKey(i)]; }
@@ -504,7 +514,7 @@
     var banner = S.wk === 1 ? '' : S.wk === 0 ? '<div class="banner active" style="margin-top:12px"><div class="bhead"><span class="chip c-done">Closed</span><span class="sub">Published and closed. Read only.</span></div></div>' :
       '<div id="pubBanner">' + pubBannerHTML() + '</div>';
     if (S.role !== 'rm') banner = '<div class="banner active" style="margin-top:12px"><div class="bhead"><span class="chip c-on">Set by the RM</span><span class="sub">' + (S.role === 'ta' ? 'Read only for you. Your plan is on My week: mark each task done, or flag it if it cannot be done.' : S.role === 'da' ? 'Read only for you. Your duka plan is on My week.' : 'Read only for you. Accept them or change the time split for your ' + (S.role === 'ac' ? 'area' : 'zone') + ' above.') + '</span></div>' + (S.role === 'ta' || S.role === 'da' ? '<div class="bact"><button class="btn small solid" data-tab="home">My week</button></div>' : '') + '</div>';
-    var h = '<div class="top-row"><h2 style="font-size:20px">Priorities set by ' + esc(reg.rm) + ' for the week of ' + WEEKS[S.wk][0] + ' 2026</h2>' + banner + fixedHrsHTML() + visitCfgHTML() +
+    var h = '<div class="top-row"><h2 style="font-size:20px">Priorities set by ' + esc(reg.rm) + ' for the week of ' + WEEKS[S.wk][0] + ' ' + WEEKS[S.wk][5] + '</h2>' + banner + fixedHrsHTML() + visitCfgHTML() +
       '<p class="sub" style="margin-top:4px">' + (S.role === 'rm' ? 'Each priority is one sentence: what to count, how much, and by when. Its weight sets its share of the score and of each TA\u2019s hours.' : 'These are the priorities your RM published. Each has a pillar, a target, a deadline and a weight. The right-hand column says what is asked of each level.') + '</p></div>' +
       '<fieldset' + (ro ? ' disabled' : '') + ' style="border:0;padding:0;margin:0;min-width:0"><div class="split sec"><div style="display:flex;flex-direction:column;gap:14px" id="editors">';
     l.forEach(function (p, i) { h += editorCard(p, i, l.length); });
@@ -2396,15 +2406,100 @@
     if (!ro) h += '<div class="planhd" style="margin-top:10px">' + (tot !== 100 ? '<span class="note warn">The duka weights total ' + tot + '%. They must total 100.</span>' : '') + '<button class="btn small" data-act="dbalance">Balance to 100</button><button class="btn small" data-act="dadd"' + (l.length >= 5 ? ' disabled' : '') + '>Add a duka priority</button><button class="btn small" data-act="dreset">Reset</button></div>';
     return h + '</section>';
   }
-  /* calendar of weeks: pick one to see or set its priorities ahead of time */
+  /* ---------- the Asili Program Calendar on the planning weeks (src/cal-data.js, tools/cal-snapshot.js) ---------- */
+  var CAL = window.WP_CAL || null, calMcp = null, CALLIVE = null;
+  var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  function isoD(ms) { return new Date(ms).toISOString().slice(0, 10); }
+  function shortD(iso) { var d = new Date(iso + 'T00:00:00Z'); return d.getUTCDate() + ' ' + MONTHS[d.getUTCMonth()].slice(0, 3); }
+  function wkMon(i) { return WEEKS[i][3]; }
+  function wkNo(i) { return WEEKS[i][4]; }
+  function wkYear(i) { return WEEKS[i][5]; }
+  /* which calendar a region follows: A for all; Mount Kenya has an A and a B part (the RM can say which, default both) */
+  function calsOf(regId) { regId = regId || S.region; if (regId !== 'mkc') return ['A']; var v = S.calOf[regId] || 'AB'; return v === 'AB' ? ['A', 'B'] : [v]; }
+  function calItems(regId) { if (!CAL) return []; var o = []; calsOf(regId).forEach(function (c) { if (CAL[c]) o = o.concat(CAL[c].items); }); return o; }
+  function calWeekItems(i, regId) { return WP.calWeek(calItems(regId), wkMon(i)); }
+  function isMark(it) { return it.type === 'Milestone' || it.type === 'Checkpoint'; }
+  function calRange(it) { return it.start === it.end ? shortD(it.start) : shortD(it.start) + ' – ' + shortD(it.end); }
+  var CAL_ICON = { enrolment: 'enrolment', duka: 'shop', trees: 'leafy', repayment: 'repayment', extension: 'extension', aggregation: 'aggregation' };
+  function calTag(it) { return it.cal && calsOf().length > 1 ? ' <span class="cal-ab">Mt Kenya ' + it.cal + '</span>' : ''; }
+  /* the year: every week from the prototype's first week to the end of the 2027 calendar, by month */
   function calendarHTML() {
-    var h = '<section class="cal" aria-label="Weeks">' + secHead('week', 'Weeks', S.role === 'rm' ? 'Pick a week to see its results or set its priorities ahead of time.' : 'Pick a week to see its priorities.') + '<div class="cal-strip" role="list">';
+    var months = [], cur = null;
     WEEKS.forEach(function (w, i) {
-      var st = wkStatus(i), cls = st === 'Published' ? 'c-done' : st === 'Draft' ? 'c-slip' : st === 'Results' ? 'c-on' : st === 'Closed' ? 'c-done' : 'c-none';
-      h += '<button class="cal-w" role="listitem" data-act="pickWeek" data-wk="' + i + '" aria-current="' + (i === S.wk ? 'true' : 'false') + '"><small>' + esc(w[2]) + '</small><b>' + esc(w[0]) + '</b><span class="muted">to ' + esc(w[1]) + '</span><span class="chip ' + cls + '">' + st + '</span></button>';
+      var d = new Date(w[3] + 'T00:00:00Z'), key = d.getUTCFullYear() + '-' + d.getUTCMonth();
+      if (!cur || cur.key !== key) { cur = { key: key, label: MONTHS[d.getUTCMonth()] + ' ' + d.getUTCFullYear(), wks: [] }; months.push(cur); }
+      cur.wks.push(i);
     });
-    return h + '</div></section>';
+    var sel = S.wk, h = '<section class="cal" aria-label="Weeks of the year">' + secHead('week', 'The year, week by week', (S.role === 'rm' ? 'Pick a week to see its results or set its priorities ahead of time.' : 'Pick a week to see its priorities.') + (CAL ? ' ◆ marks a deadline or milestone on the Asili Program Calendar; the number is how many calendar activities run that week.' : '')) +
+      '<div class="yr-legend"><span><i class="yd c-done"></i>Closed or published</span><span><i class="yd c-on"></i>Results</span><span><i class="yd c-slip"></i>Draft</span><span><i class="yd c-none"></i>Not started</span></div><div class="yr" id="yrGrid">';
+    months.forEach(function (m) {
+      h += '<div class="yr-m"><h3>' + esc(m.label) + '</h3><div class="yr-w">';
+      m.wks.forEach(function (i) {
+        var st = wkStatus(i), cls = st === 'Published' || st === 'Closed' ? 'c-done' : st === 'Draft' ? 'c-slip' : st === 'Results' ? 'c-on' : 'c-none';
+        var its = CAL ? calWeekItems(i) : [], mk = its.filter(isMark).length;
+        h += '<button class="yw" data-act="pickWeek" data-wk="' + i + '" aria-current="' + (i === sel ? 'true' : 'false') + '" title="Week ' + wkNo(i) + ', ' + esc(wkLabel(i)) + ' ' + wkYear(i) + ' · ' + st + (its.length ? ' · ' + its.length + ' on the calendar' : '') + '">' +
+          '<small>Wk ' + wkNo(i) + '</small><b>' + esc(WEEKS[i][0].split(' ')[0]) + '</b><i class="yd ' + cls + '" aria-hidden="true"></i>' + (mk ? '<span class="ym" aria-hidden="true">◆</span>' : '') + (its.length ? '<span class="yn">' + its.length + '</span>' : '') +
+          (i === 1 ? '<span class="sr-only"> (last week, results)</span>' : i === 2 ? '<span class="sr-only"> (this week)</span>' : '') + '</button>';
+      });
+      h += '</div></div>';
+    });
+    return h + '</div><p class="sub yr-sel">Showing week ' + wkNo(sel) + ' of ' + wkYear(sel) + ': ' + esc(wkLabel(sel)) + ' · ' + esc(WEEKS[sel][2]) + ' · ' + wkStatus(sel) + '</p></section>' + calWeekHTML(sel);
   }
+  /* what the Asili Program Calendar has on for one week, and how it can become part of the week's plan */
+  function calWeekHTML(i) {
+    var head = secHead('calendar', 'On the Asili calendar, week ' + wkNo(i), 'Week of ' + wkLabel(i) + ' ' + wkYear(i) + ', from the Asili Program Calendar' + (CAL ? ' (draft dates, still being edited)' : '') + '.');
+    if (!CAL) return '<section class="sec calwk">' + head + '<div class="panel"><p class="sub">The program calendar is only in the copy shared on claude.ai, not on the public website.</p></div></section>';
+    var its = calWeekItems(i), regName = region().name;
+    var src = '<p class="sub cal-src">Read from the Google Sheet “Asili Program Calendar 2027”' + (CALLIVE ? ' at ' + esc(CALLIVE) : ', copy of ' + esc(shortD(CAL.asOf.slice(0, 10)))) + '. ' + esc(regName) + ' follows ' + (calsOf().length > 1 ? 'Calendar A (Mt Kenya A) and Calendar B (Mt Kenya B)' : 'Calendar ' + calsOf()[0]) + '. Lead names are not brought in.' +
+      (calMcp ? ' <button class="btn small" data-act="calRefresh">Refresh from the sheet</button>' : '') + '</p>' +
+      (S.region === 'mkc' && S.role === 'rm' ? '<label class="field cal-pick"><span>Mount Kenya follows</span><select id="calOf"><option value="AB"' + ((S.calOf.mkc || 'AB') === 'AB' ? ' selected' : '') + '>Both calendars, marked A or B</option><option value="A"' + (S.calOf.mkc === 'A' ? ' selected' : '') + '>Calendar A (Mt Kenya A)</option><option value="B"' + (S.calOf.mkc === 'B' ? ' selected' : '') + '>Calendar B (Mt Kenya B)</option></select></label>' : '');
+    if (wkMon(i) < '2027-01-04') return '<section class="sec calwk">' + head + '<div class="panel"><p>The 2027 program calendar starts on Monday 4 January 2027 (week 1). Nothing is on it for this week. Pick a 2027 week above to see what is planned.</p>' + src + '</div></section>';
+    var canAct = S.role === 'rm' && planWeek(i) && i === S.wk && wkStarted(i);
+    var marks = its.filter(isMark), rest = its.filter(function (x) { return !isMark(x); });
+    var ahead = []; for (var j = i + 1; j <= Math.min(WEEKS.length - 1, i + 2); j++) calWeekItems(j).filter(isMark).forEach(function (x) { if (marks.indexOf(x) < 0 && ahead.indexOf(x) < 0) ahead.push(x); });
+    function row(it) {
+      var k = calItems().indexOf(it), pil = it.pillar, roles = it.roles.length ? it.roles.map(function (r) { return '<span class="rl">' + esc(r) + '</span>'; }).join('') : '<span class="muted">' + (it.hq ? 'HQ' : 'No field role ticked') + '</span>';
+      var acts = '';
+      if (canAct) {
+        if (it.type === 'Training' && it.roles.indexOf('TA') >= 0) acts += '<button class="btn small" data-act="calMust" data-k="' + k + '">Make it a must-do</button>';
+        else if (it.roles.indexOf('TA') >= 0 && pil && pil !== 'duka') acts += '<button class="btn small" data-act="calPrio" data-pil="' + pil + '">Add a priority under ' + esc(WP.PILLARS[pil].label) + '</button>';
+        if (it.roles.indexOf('DA') >= 0 && it.type !== 'Training') acts += '<button class="btn small" data-act="dadd">Add a duka priority</button>';
+      }
+      return '<li class="ci' + (isMark(it) ? ' ci-mark' : '') + '"><span class="ci-ic">' + uic(CAL_ICON[pil] || (isMark(it) ? 'target' : 'calendar')) + '</span><div class="ci-b"><div class="ci-t"><b>' + esc(it.title) + '</b>' + calTag(it) + '</div>' +
+        '<div class="ci-m"><span class="chip ' + (isMark(it) ? 'c-crit' : it.type === 'Training' ? 'c-slip' : 'c-on') + '">' + esc(it.type) + '</span><span>' + esc(it.bucket === 'Season' ? 'Season' : it.bucket) + '</span><span>' + esc(calRange(it)) + '</span><span class="ci-r">' + roles + '</span></div>' +
+        (it.desc ? '<details class="ci-d"><summary>What it is</summary><p>' + esc(it.desc) + '</p></details>' : '') + (acts ? '<div class="ci-a">' + acts + '</div>' : '') + '</div></li>';
+    }
+    var groups = {}; rest.forEach(function (it) { (groups[it.bucket] = groups[it.bucket] || []).push(it); });
+    var h = '<section class="sec calwk">' + head + '<div class="panel">';
+    if (!its.length) h += '<p>Nothing on the program calendar this week.</p>';
+    if (marks.length) h += '<h3 class="ci-h">Deadlines and milestones this week</h3><ul class="ci-l">' + marks.map(row).join('') + '</ul>';
+    Object.keys(groups).forEach(function (b) { h += '<h3 class="ci-h">' + esc(b === 'Season' ? 'Season' : b) + ' <span class="sh-n num">' + groups[b].length + '</span></h3><ul class="ci-l">' + groups[b].map(row).join('') + '</ul>'; });
+    if (ahead.length) h += '<p class="note" style="margin-top:12px"><b>Coming up in the next two weeks:</b> ' + ahead.map(function (x) { return esc(x.title) + ' (' + esc(shortD(x.start)) + ')'; }).join(' · ') + '</p>';
+    if (S.role === 'rm' && planWeek(i) && !wkStarted(i)) h += '<p class="sub" style="margin-top:10px">Start this week’s plan below to turn calendar activities into priorities or must-dos.</p>';
+    if (S.role === 'rm' && i < 2) h += '<p class="sub" style="margin-top:10px">This week is under way or closed; pick a coming week to plan from the calendar.</p>';
+    var und = calsOf().reduce(function (a, c) { return a + (CAL[c] ? CAL[c].undated : 0); }, 0);
+    if (und) h += '<p class="sub" style="margin-top:10px">' + und + ' calendar row' + (und === 1 ? ' has' : 's have') + ' no dates yet (the Stawi Station practices), so ' + (und === 1 ? 'it is' : 'they are') + ' not placed on a week.</p>';
+    return h + src + '</div></section>';
+  }
+  function calInit() {
+    if (!CAL || !CAL.sheetId || !window.claude || !window.claude.use) return;
+    window.claude.use('mcp').then(function (m) { if (!m) return; calMcp = m; if (S.tab === 'priorities') render(); }).catch(function () {});
+  }
+  function calRefresh() {
+    if (!calMcp) return;
+    var tabs = [['A', 'Calendar A'], ['B', 'Calendar B']];
+    Promise.all(tabs.map(function (t) { return calMcp.callTool('Google Sheets', 'get_values', { spreadsheetId: CAL.sheetId, range: "'" + t[1] + "'!A1:BN120" }, { cache: false }); }))
+      .then(function (res) {
+        res.forEach(function (r, i) { var v = r && r.payload && r.payload.values; if (!Array.isArray(v)) throw { code: 'shape' }; CAL[tabs[i][0]] = WP.parseCal(v, tabs[i][0]); });
+        var now = new Date(); CALLIVE = String((now.getUTCHours() + 3) % 24).padStart(2, '0') + ':' + String(now.getUTCMinutes()).padStart(2, '0') + ' today';
+        toast('Program calendar refreshed from the sheet.'); render();
+      })
+      .catch(function (e) {
+        var c = e && e.code;
+        toast(c === 'server_not_connected' || c === 'selection_required' ? 'Add the Google Sheets connector in claude.ai Settings → Connectors to refresh. Showing the saved copy.' : c === 'needs_reauth' ? 'Reconnect Google Sheets in claude.ai Settings → Connectors.' : c === 'not_in_manifest' || c === 'approval_required' || c === 'not_granted' ? 'Google Sheets was not allowed for this page. Showing the saved copy.' : c === 'tool_error' ? 'The sheet could not be read: you may not have access to it. Showing the saved copy.' : 'The sheet could not be read just now. Showing the saved copy.');
+      });
+  }
+
   /* what the team sees for a future week: the version the RM published, never the RM's unpublished edits */
   function pubSnapHTML(snap) {
     if (!snap) return '';
@@ -2735,7 +2830,7 @@
   function ents(o) { return Object.keys(o || {}).map(function (k) { return { k: k, v: o[k] }; }); }
   function unents(l) { var o = {}; (l || []).forEach(function (e) { o[e.k] = e.v; }); return o; }
   function docData(path) {
-    if (path === 'wp/plan') return { v: 1, prios: ents(S.prios), dprios: ents(S.dprios), wkPrios: ents(S.wkPrios), wkDprios: ents(S.wkDprios), wkPub: ents(S.wkPub), wkPubSnap: ents(S.wkPubSnap), wkExc: ents(S.wkExc), fixedHrs: ents(S.fixedHrs), moveMin: ents(S.moveMin), acc: ents(S.acc), support: ents(S.support), done: ents(S.done), acts: ents(S.acts), closed: ents(S.closed), musts: ents(S.musts), wkMusts: ents(S.wkMusts), mustSt: ents(S.mustSt), goals: S.goals, splits: ents(S.splits), splitBy: ents(S.splitBy), visits: ents(S.visits), vcfg: ents(S.vcfg) };
+    if (path === 'wp/plan') return { v: 1, prios: ents(S.prios), dprios: ents(S.dprios), wkPrios: ents(S.wkPrios), wkDprios: ents(S.wkDprios), wkPub: ents(S.wkPub), wkPubSnap: ents(S.wkPubSnap), wkExc: ents(S.wkExc), fixedHrs: ents(S.fixedHrs), moveMin: ents(S.moveMin), acc: ents(S.acc), support: ents(S.support), done: ents(S.done), acts: ents(S.acts), closed: ents(S.closed), musts: ents(S.musts), wkMusts: ents(S.wkMusts), mustSt: ents(S.mustSt), goals: S.goals, splits: ents(S.splits), splitBy: ents(S.splitBy), visits: ents(S.visits), vcfg: ents(S.vcfg), calOf: ents(S.calOf) };
     var out = [];
     Object.keys(S.plans).forEach(function (k) { var pl = S.plans[k]; if (pl.status === 'proposed' && !pl.days && !pl.log.length) return; var c = copyOf(pl); delete c.snap; out.push({ k: k, v: c }); });
     return { v: 1, plans: out };
@@ -2745,7 +2840,7 @@
       var pr = unents(d.prios), dp = unents(d.dprios);
       Object.keys(pr).forEach(function (r) { S.prios[r] = pr[r]; }); Object.keys(dp).forEach(function (r) { S.dprios[r] = dp[r]; });
       S.wkPrios = unents(d.wkPrios); S.wkDprios = unents(d.wkDprios); S.wkPub = unents(d.wkPub); S.wkPubSnap = unents(d.wkPubSnap); S.wkExc = unents(d.wkExc); S.fixedHrs = unents(d.fixedHrs); S.moveMin = unents(d.moveMin); S.acc = unents(d.acc);
-      S.support = unents(d.support); S.done = unents(d.done); S.acts = unents(d.acts); S.closed = unents(d.closed); S.musts = unents(d.musts); S.wkMusts = unents(d.wkMusts); S.mustSt = unents(d.mustSt); if (d.goals && d.goals.list) S.goals = d.goals; S.splits = unents(d.splits); S.splitBy = unents(d.splitBy); S.visits = unents(d.visits); S.vcfg = unents(d.vcfg);
+      S.support = unents(d.support); S.done = unents(d.done); S.acts = unents(d.acts); S.closed = unents(d.closed); S.musts = unents(d.musts); S.wkMusts = unents(d.wkMusts); S.mustSt = unents(d.mustSt); if (d.goals && d.goals.list) S.goals = d.goals; S.splits = unents(d.splits); S.splitBy = unents(d.splitBy); S.visits = unents(d.visits); S.vcfg = unents(d.vcfg); S.calOf = unents(d.calOf);
     } else S.plans = unents(d.plans);
   }
   function saveState(st) {
@@ -2889,7 +2984,7 @@
     $('roleSel').value = S.role;
     var ws = $('whoSel'); ws.innerHTML = whoOptions();
     ws.value = S.role === 'dir' ? 'country' : S.role === 'rm' ? S.region : S.role === 'ac' ? S.sArea : S.role === 'zs' ? S.sZone : S.role === 'ta' ? S.sTa : S.sDa;
-    $('wkSel').innerHTML = WEEKS.map(function (w, i) { return '<option value="' + i + '">' + wkLabel(i) + ' · ' + w[2] + ' · ' + wkStatus(i) + '</option>'; }).join('');
+    var og = ''; $('wkSel').innerHTML = WEEKS.map(function (w, i) { var d = new Date(w[3] + 'T00:00:00Z'), g = MONTHS[d.getUTCMonth()] + ' ' + d.getUTCFullYear(), pre = g !== og ? (og ? '</optgroup>' : '') + '<optgroup label="' + g + '">' : ''; og = g; return pre + '<option value="' + i + '">Wk ' + w[4] + ' · ' + wkLabel(i) + ' · ' + (i < 4 ? w[2] + ' · ' : '') + wkStatus(i) + '</option>'; }).join('') + '</optgroup>';
     $('wkSel').value = String(S.wk); $('dayCtl').hidden = S.wk !== 1; $('daySel').value = String(S.day);
     $('path').innerHTML = S.role === 'dir' ? '<span class="crumb"><small>Country</small><b aria-current="page">All regions</b></span>' : pathHTML();
     $('tabs').innerHTML = tabsHTML(); fitTabs(); requestAnimationFrame(fitTabs);
@@ -2953,6 +3048,14 @@
     if (act === 'engReset') { S.eng = null; return render(); }
     if (act === 'lrnWk') { var nW0 = lrnNW(), cur0 = LRN.wk == null || LRN.wk >= nW0 ? nW0 - 1 : LRN.wk; LRN.wk = Math.max(WP.LEARN_MIN + 1, Math.min(nW0 - 1, cur0 + (+b.dataset.d))); return render(); }
     if (act === 'lrnRefresh') return lrnRefresh();
+    if (act === 'calRefresh') return calRefresh();
+    if (act === 'calPrio') { S.addPillar = b.dataset.pil; render(); var ap = $('addPillar'); if (ap) { ap.scrollIntoView({ block: 'center' }); ap.focus(); } toast('Now pick what to measure under ' + WP.PILLARS[b.dataset.pil].label + ' and press Add.'); return; }
+    if (act === 'calMust') {
+      var ci = calItems()[+b.dataset.k]; if (!ci) return;
+      var endD = Math.round((Date.parse(ci.end + 'T00:00:00Z') - Date.parse(wkMon(S.wk) + 'T00:00:00Z')) / 864e5);
+      S.uid++; mustsWk().push({ id: 'm' + Date.now().toString(36) + S.uid, title: ci.title, lead: ci.roles.indexOf('ZS') >= 0 ? 'ZS' : 'TA', with: ci.roles.indexOf('ZS') >= 0 ? ['TA'] : [], per: 'territory', deadline: endD >= 0 && endD <= 5 ? endD : 4, hours: 2, pillar: ci.pillar || 'extension', text: ci.desc, how: [], seed: false });
+      toast('“' + ci.title + '” is a must-do for this week. Set who leads it, the day and the hours.'); return render();
+    }
     if (act === 'toggle') { var id = b.dataset.id, def = id === S.region || id.indexOf('-a') > -1 && id.indexOf('-z') < 0 || (S.role === 'zs' && id === sZone().id); S.open[id] = !isOpen(id, def); return render(); }
     if (act === 'expandAll') { allZones(region()).forEach(function (z) { S.open[z.id] = true; S.open[z.areaId] = true; }); S.open[S.region] = true; return render(); }
     if (act === 'collapseAll') { allZones(region()).forEach(function (z) { S.open[z.id] = false; S.open[z.areaId] = true; }); return render(); }
@@ -3267,6 +3370,7 @@
       return render();
     }
     if (t.id === 'engZone') { S.engZone = t.value; return render(); }
+    if (t.id === 'calOf') { S.calOf.mkc = t.value; return render(); }
     if (t.id === 'lrnMethod') { LRN.method = t.value; return render(); }
     if (t.id === 'lrnPct') { var lp = parseFloat(t.value); if (!isNaN(lp)) LRN.pct = Math.max(50, Math.min(200, lp)); return render(); }
     if (t.id === 'engW' || t.id === 'engT') {
@@ -3359,6 +3463,7 @@
     render();
     connectSave();
     lrnInit();
+    calInit();
   }
   window.__WP = { S: S, DATA: DATA, render: render, setTab: setTab };
   init();
